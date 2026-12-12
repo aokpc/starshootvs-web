@@ -9726,7 +9726,7 @@ class BotSocket extends EventTarget {
         this.game = game;
         this.isOfferer = true;
         this.position = 350;
-        this.y = 900;
+        this.y = 860;
         this.d = 0;
         this.speed = 7;
         this.p = 0;
@@ -9787,7 +9787,7 @@ class BotSocket extends EventTarget {
             setTimeout(()=>{
                 if (this.closed) return;
                 this.position = 350;
-                this.y = 900;
+                this.y = 860;
                 this.d = 0;
                 this.speed = 7;
                 this.p = 0;

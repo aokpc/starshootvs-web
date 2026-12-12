@@ -36,7 +36,7 @@ export class BotSocket extends EventTarget implements GameTransport {
   isOfferer = true;
   // botの状態 (自身のフレーム)
   position = 350;
-  y = 900;
+  y = 860;
   d = 0;
   speed = 7;
   p = 0;
@@ -97,7 +97,7 @@ export class BotSocket extends EventTarget implements GameTransport {
       setTimeout(() => {
         if (this.closed) return;
         this.position = 350;
-        this.y = 900;
+        this.y = 860;
         this.d = 0;
         this.speed = 7;
         this.p = 0;

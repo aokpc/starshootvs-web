@@ -3,6 +3,7 @@
 // プレイヤー側からは通常の対戦相手と同じイベントが届く。
 //
 // ロジック:
+// - 相手の弾が当たる軌道なら避ける (最優先)
 // - 箱を攻撃してPを出す (Pが足りない間は箱優先)
 // - 自分側に落ちてくるPを回収する
 // - Pが揃ったら相手に合わせて3技を打つ
@@ -55,6 +56,7 @@ export class BotSocket extends EventTarget implements GameTransport {
   private lastStAt = 0;
   private lastSt = "";
   private handledShots = new WeakSet<object>();
+  private shotPrev = new WeakMap<object, { x: number; y: number; t: number }>();
   private drillHits = new WeakMap<object, Map<object, number>>();
 
   constructor(private game: Game, options: BotOptions = {}) {
@@ -199,13 +201,15 @@ export class BotSocket extends EventTarget implements GameTransport {
     this.emitSt();
   }
 
-  // 移動目標を決める。優先順位: P回収 > 箱攻撃 (P不足時) > 相手
+  // 移動目標を決める。優先順位: 弾回避 > P回収 > 箱攻撃 (P不足時) > 相手
   private decideTarget(): {
-    mode: "p" | "box" | "player";
+    mode: "dodge" | "p" | "box" | "player";
     position: number;
     boxPredX?: number;
   } {
     const game = this.game;
+    const dodge = this.dodgeTarget();
+    if (dodge !== undefined) return { mode: "dodge", position: dodge };
     // 自分側に来るP (d=-1) のうち間に合うもの
     let bestP: { position: number; time: number } | undefined;
     for (const p of game.on_p) {
@@ -228,6 +232,35 @@ export class BotSocket extends EventTarget implements GameTransport {
     // 相手の少し先を狙う
     const me = game.me.st;
     return { mode: "player", position: 700 - (me.position + me.d * 30) };
+  }
+
+  // 相手の弾の軌道を予測し、当たるなら避ける移動先を返す。
+  // 弾の速度は前回位置との差分から求める (曲がる弾にも追従する)。
+  private dodgeTarget(): number | undefined {
+    const now = Date.now();
+    let threat: { predX: number; time: number } | undefined;
+    for (const skill of Object.values(this.game.me.skills)) {
+      for (const shot of skill.shots) {
+        if (!shot || shot.removed || shot.t === 0) continue;
+        const prev = this.shotPrev.get(shot);
+        this.shotPrev.set(shot, { x: shot.x, y: shot.y, t: now });
+        if (!prev || now === prev.t) continue;
+        const vx = (shot.x - prev.x) / (now - prev.t);
+        const vy = (shot.y - prev.y) / (now - prev.t);
+        if (vy >= -0.01) continue; // botへ近づいていない
+        const time = (this.screenY - shot.y) / vy; // botの高さに届くまで
+        if (time < 0 || time > 1200) continue;
+        const predX = shot.x + vx * time;
+        if (Math.abs(predX - this.screenX) > 55) continue;
+        if (!threat || time < threat.time) threat = { predX, time };
+      }
+    }
+    if (!threat) return undefined;
+    // 弾の反対側へ逃げる (画面左へ逃げる = positionを増やす)
+    const away = threat.predX > this.screenX ? 170 : -170;
+    let position = this.position + away;
+    if (position < 60 || position > 640) position = this.position - away;
+    return Math.max(60, Math.min(640, position));
   }
 
   // 攻撃する箱と、弾が届く頃の箱の画面x (迎撃点)
@@ -270,7 +303,7 @@ export class BotSocket extends EventTarget implements GameTransport {
       ) {
         return this.fire(0);
       }
-      if (target.mode === "player" && alignedPlayer < 24 && this.cost >= 400) {
+      if (target.mode !== "box" && alignedPlayer < 24 && this.cost >= 400) {
         return this.fire(0);
       }
     }

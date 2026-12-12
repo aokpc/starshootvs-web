@@ -642,6 +642,8 @@ export class Game {
   result?: string;
   enemyName = "";
   battleStartAt = 0;
+  // bot対戦は対戦記録 (勝敗数・バトルきろく) に残さない
+  botBattle = false;
   private recorded = false;
   _update?: () => void;
   _shrink?: () => void;
@@ -664,6 +666,7 @@ export class Game {
       this,
     );
     const { mode, wsBase } = transportConfig();
+    this.botBattle = bot || mode === "bot";
     const connect = (
       ps: Parameters<GameSocket["init"]>[0],
       box: number,
@@ -1506,7 +1509,7 @@ export class Game {
     if (this.result) return;
     this.result = result;
     this.status(result);
-    if (!this.recorded && this.battleStartAt) {
+    if (!this.recorded && this.battleStartAt && !this.botBattle) {
       this.recorded = true;
       recordBattle(account, {
         date: Date.now(),

@@ -9719,6 +9719,7 @@ class BotSocket extends EventTarget {
     lastStAt;
     lastSt;
     handledShots;
+    shotPrev;
     drillHits;
     constructor(game, options = {}){
         super();
@@ -9747,6 +9748,7 @@ class BotSocket extends EventTarget {
         this.lastStAt = 0;
         this.lastSt = "";
         this.handledShots = new WeakSet();
+        this.shotPrev = new WeakMap();
         this.drillHits = new WeakMap();
         this.chara = options.chara ?? 1;
         this.skillSelect = options.skillSelect ?? [
@@ -9893,6 +9895,11 @@ class BotSocket extends EventTarget {
     }
     decideTarget() {
         const game = this.game;
+        const dodge = this.dodgeTarget();
+        if (dodge !== undefined) return {
+            mode: "dodge",
+            position: dodge
+        };
         let bestP;
         for (const p of game.on_p){
             if (p.d !== -1 || p.removed) continue;
@@ -9924,6 +9931,38 @@ class BotSocket extends EventTarget {
             position: 700 - (me.position + me.d * 30)
         };
     }
+    dodgeTarget() {
+        const now = Date.now();
+        let threat;
+        for (const skill of Object.values(this.game.me.skills)){
+            for (const shot of skill.shots){
+                if (!shot || shot.removed || shot.t === 0) continue;
+                const prev = this.shotPrev.get(shot);
+                this.shotPrev.set(shot, {
+                    x: shot.x,
+                    y: shot.y,
+                    t: now
+                });
+                if (!prev || now === prev.t) continue;
+                const vx = (shot.x - prev.x) / (now - prev.t);
+                const vy = (shot.y - prev.y) / (now - prev.t);
+                if (vy >= -0.01) continue;
+                const time = (this.screenY - shot.y) / vy;
+                if (time < 0 || time > 1200) continue;
+                const predX = shot.x + vx * time;
+                if (Math.abs(predX - this.screenX) > 55) continue;
+                if (!threat || time < threat.time) threat = {
+                    predX,
+                    time
+                };
+            }
+        }
+        if (!threat) return undefined;
+        const away = threat.predX > this.screenX ? 170 : -170;
+        let position = this.position + away;
+        if (position < 60 || position > 640) position = this.position - away;
+        return Math.max(60, Math.min(640, position));
+    }
     pickBox() {
         let best;
         for (const box of this.game.on_box){
@@ -9951,7 +9990,7 @@ class BotSocket extends EventTarget {
             if (target.mode === "box" && target.boxPredX !== undefined && Math.abs(this.screenX - target.boxPredX) < 24) {
                 return this.fire(0);
             }
-            if (target.mode === "player" && alignedPlayer < 24 && this.cost >= 400) {
+            if (target.mode !== "box" && alignedPlayer < 24 && this.cost >= 400) {
                 return this.fire(0);
             }
         }
@@ -12273,6 +12312,7 @@ class Game {
     result;
     enemyName;
     battleStartAt;
+    botBattle;
     recorded;
     _update;
     _shrink;
@@ -12294,6 +12334,7 @@ class Game {
         this.delete_box = false;
         this.enemyName = "";
         this.battleStartAt = 0;
+        this.botBattle = false;
         this.recorded = false;
         this.mouse = {
             x: 0
@@ -12311,6 +12352,7 @@ class Game {
         this.socket_side = 0;
         this.gs = new GameSocket(this);
         const { mode, wsBase } = transportConfig();
+        this.botBattle = bot || mode === "bot";
         const connect = (ps, box)=>{
             this.codeHash = box;
             ps.addEventListener("close", ()=>{
@@ -13025,7 +13067,7 @@ class Game {
         if (this.result) return;
         this.result = result;
         this.status(result);
-        if (!this.recorded && this.battleStartAt) {
+        if (!this.recorded && this.battleStartAt && !this.botBattle) {
             this.recorded = true;
             recordBattle(account, {
                 date: Date.now(),

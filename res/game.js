@@ -9720,6 +9720,7 @@ class BotSocket extends EventTarget {
     lastSt;
     handledShots;
     shotPrev;
+    lockedBox;
     drillHits;
     constructor(game, options = {}){
         super();
@@ -9963,21 +9964,35 @@ class BotSocket extends EventTarget {
         if (position < 60 || position > 640) position = this.position - away;
         return Math.max(60, Math.min(640, position));
     }
+    boxAim(box) {
+        const travelTicks = Math.max(0, (box.y - this.screenY) / 6.8);
+        const boxPredX = box.x + box.d * box_speeds[box.v - 1] * travelTicks;
+        if (boxPredX < 40 || boxPredX > 660) return undefined;
+        return {
+            position: 700 - boxPredX,
+            boxPredX
+        };
+    }
     pickBox() {
+        const locked = this.lockedBox;
+        if (locked?.allive && locked.x >= -60 && locked.x <= 760) {
+            const aim = this.boxAim(locked);
+            if (aim) return aim;
+        }
+        this.lockedBox = undefined;
         let best;
         for (const box of this.game.on_box){
             if (!box.allive || box.x < -60 || box.x > 760) continue;
-            const travelTicks = Math.max(0, (box.y - this.screenY) / 6.8);
-            const boxPredX = box.x + box.d * box_speeds[box.v - 1] * travelTicks;
-            if (boxPredX < 40 || boxPredX > 660) continue;
-            const position = 700 - boxPredX;
-            const score = Math.abs(position - this.position) + (box.v - 1) * 60;
+            const aim = this.boxAim(box);
+            if (!aim) continue;
+            const score = Math.abs(aim.position - this.position) + (box.v - 1) * 60;
             if (!best || score < best.score) best = {
-                position,
-                boxPredX,
-                score
+                ...aim,
+                score,
+                box
             };
         }
+        if (best) this.lockedBox = best.box;
         return best;
     }
     decideFire(target) {

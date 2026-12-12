@@ -57,6 +57,8 @@ export class BotSocket extends EventTarget implements GameTransport {
   private lastSt = "";
   private handledShots = new WeakSet<object>();
   private shotPrev = new WeakMap<object, { x: number; y: number; t: number }>();
+  // ロックオン中の箱。壊れるか画面外へ出るまで狙い続ける
+  private lockedBox?: { allive: boolean; x: number; y: number; d: number; v: number };
   private drillHits = new WeakMap<object, Map<object, number>>();
 
   constructor(private game: Game, options: BotOptions = {}) {
@@ -263,22 +265,42 @@ export class BotSocket extends EventTarget implements GameTransport {
     return Math.max(60, Math.min(640, position));
   }
 
-  // 攻撃する箱と、弾が届く頃の箱の画面x (迎撃点)
+  // 箱の迎撃点 (弾が届く頃の箱の画面xと、そこへ合わせる移動先)
+  private boxAim(
+    box: { x: number; y: number; d: number; v: number },
+  ): { position: number; boxPredX: number } | undefined {
+    // 技1 (dFunc(0,17) = 6.8/tick) が箱の高さまで届くtick数
+    const travelTicks = Math.max(0, (box.y - this.screenY) / 6.8);
+    const boxPredX = box.x + box.d * box_speeds[box.v - 1] * travelTicks;
+    if (boxPredX < 40 || boxPredX > 660) return undefined;
+    return { position: 700 - boxPredX, boxPredX };
+  }
+
+  // 攻撃する箱を選ぶ。ロックオン中はその箱を狙い続ける
   private pickBox(): { position: number; boxPredX: number } | undefined {
+    const locked = this.lockedBox;
+    if (locked?.allive && locked.x >= -60 && locked.x <= 760) {
+      const aim = this.boxAim(locked);
+      if (aim) return aim;
+    }
+    this.lockedBox = undefined;
     let best:
-      | { position: number; boxPredX: number; score: number }
+      | {
+        position: number;
+        boxPredX: number;
+        score: number;
+        box: typeof locked;
+      }
       | undefined;
     for (const box of this.game.on_box) {
       if (!box.allive || box.x < -60 || box.x > 760) continue;
-      // 技1 (dFunc(0,17) = 6.8/tick) が箱の高さまで届くtick数
-      const travelTicks = Math.max(0, (box.y - this.screenY) / 6.8);
-      const boxPredX = box.x + box.d * box_speeds[box.v - 1] * travelTicks;
-      if (boxPredX < 40 || boxPredX > 660) continue;
-      const position = 700 - boxPredX;
+      const aim = this.boxAim(box);
+      if (!aim) continue;
       // 近くて残り耐久が少ない箱を優先
-      const score = Math.abs(position - this.position) + (box.v - 1) * 60;
-      if (!best || score < best.score) best = { position, boxPredX, score };
+      const score = Math.abs(aim.position - this.position) + (box.v - 1) * 60;
+      if (!best || score < best.score) best = { ...aim, score, box };
     }
+    if (best) this.lockedBox = best.box;
     return best;
   }
 

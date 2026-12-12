@@ -131,7 +131,7 @@ export const UI_HTML = `<style>
 
 <div id="vs" style="display:none; position:absolute; top:32vh; left:0; width:100vw; z-index:10; pointer-events:none;">
   <div style="background-color:#e53935; color:#fff; font-size:4vh; padding:1vh 3vw; text-align:right;">
-    <span id="vs-enemy" style="display:inline-block; transform:rotate(180deg);"></span>
+    <span id="vs-enemy"></span>
   </div>
   <div style="text-align:center; font-size:9vh; font-weight:1000; color:#fff; text-shadow:4px 4px 0 #000; margin:-4.5vh 0;">VS</div>
   <div style="background-color:#29B6F6; color:#fff; font-size:4vh; padding:1vh 3vw;">

@@ -275,6 +275,7 @@ function setupAccountDrawer() {
     #drawer.open { transform: translateX(0); }
     #drawer .input, #drawer .run { font-size: 22px; }
     #drawer label { display: block; margin-top: 16px; font-size: 18px; }
+    #drawer .drawer-help { font-size: 14px; margin: 6px 0 0; color: #ccc; }
   `;
   document.head.appendChild(style);
   const btn = document.createElement("button");
@@ -291,7 +292,10 @@ function setupAccountDrawer() {
     '<a href="/battlelog.html" class="gold-link">バトルきろく</a></p>' +
     '<label>なまえ<input class="input" id="name" placeholder="なまえ" type="text"></label>' +
     '<label>エモート<input class="input" id="emoji" placeholder="エモート(4つを+区切り)" type="text"></label>' +
-    '<label>カスタムコード<input class="input" id="custom" placeholder="カスタムせいじん(<Skin1>+<Skin2>)" type="text"></label>' +
+    '<p class="drawer-help">絵文字4つを+区切りで入力。対戦中にキー4・5・6・7で左から順に表示され、相手にも見えます（2秒間）。</p>' +
+    '<label>カスタムコード <a href="/custom.html" target="_blank" class="gold-link">描く</a>' +
+    '<input class="input" id="custom" placeholder="カスタムせいじん(<Skin1>+<Skin2>)" type="text"></label>' +
+    '<p class="drawer-help">「描く」で開くcustom.htmlで16×16の絵を2枚描き、それぞれのコードを+で連結して貼ります（2枚がアニメーションします）。</p>' +
     ((window as any).kakin
       ? '<button type="button" onclick="preview()" class="run mt16">カスタムせいじんのプレビュー</button>'
       : "");

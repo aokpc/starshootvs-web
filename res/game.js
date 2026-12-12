@@ -11599,6 +11599,9 @@ function setupAccountDrawer() {
     #drawer.open { transform: translateX(0); }
     #drawer .input, #drawer .run { font-size: 22px; }
     #drawer label { display: block; margin-top: 16px; font-size: 18px; }
+    #drawer label, #drawer p { font-family: "FZ", sans-serif; }
+    #drawer .input, #drawer .drawer-help {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
     #drawer .drawer-help { font-size: 14px; margin: 6px 0 0; color: #ccc; }
   `;
     document.head.appendChild(style);

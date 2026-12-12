@@ -60,3 +60,8 @@
 .st-57 { background-color:#e53935; color:#fff; font-size:4vh; padding:1vh 3vw; text-align:right; }
 .st-58 { text-align:center; font-size:9vh; font-weight:1000; color:#fff; text-shadow:4px 4px 0 #000; margin:-4.5vh 0; }
 .st-59 { background-color:#29B6F6; color:#fff; font-size:4vh; padding:1vh 3vw; }
+
+/* 対戦UIの文字はFZ (デフォルトは通常フォント) */
+.g, #status, #emojim, #emojie, #mcostxt, #ecostxt, #vs {
+    font-family: "FZ", 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}

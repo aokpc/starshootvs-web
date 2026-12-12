@@ -150,38 +150,29 @@ const Dapp = new PIXI.Application();
 addEventListener("click", () => {
   bgm.play();
 }, { once: true });
+async function updateStatus() {
+  const st = document.getElementById("st");
+  if (!st) return;
+  const online = await fetch(`${transportConfig().apiBase}/online`).then((res) =>
+    res.text()
+  );
+  // 待機中 = 相手を待っている部屋(open)の数。1部屋に1人。
+  const rooms: Record<string, string> = await fetch(
+    `${transportConfig().apiBase}/rooms`,
+  ).then((res) => res.json());
+  const waiting = Object.values(rooms).filter((s) => s === "open").length;
+  st.innerText = `${online}オンライン ${waiting}にんがたいきちゅう`;
+}
+
 (async () => {
   await Dapp.init({ background: "#000000" });
   ver = parseInt(await fetch("/ver").then((res) => res.text()));
   document.getElementById("ver")!.innerText = `ver.${new Date(ver).toLocaleTimeString()
     } (${ver})`;
-  document.getElementById("st")!.innerText = `${await fetch(`${transportConfig().apiBase}/online`).then((
-    res,
-  ) => res.text())}オンライン ${await fetch(`${transportConfig().apiBase}/rooms`).then((res) => res.json())
-    .then((e) => Object.keys(e).length)}にんがプレイちゅう`;
+  await updateStatus();
 })();
 
-(async () => {
-  const st = document.getElementById("st");
-  if (st) {
-    st.innerText = `${await fetch(`${transportConfig().apiBase}/online`).then((res) =>
-      res.text()
-    )}オンライン ${await fetch(`${transportConfig().apiBase}/rooms`).then((res) => res.json()).then((e) =>
-      Object.keys(e).length
-    )}にんがプレイちゅう`;
-  }
-});
-
-every(5 * 1000, async () => {
-  const st = document.getElementById("st");
-  if (st) {
-    st.innerText = `${await fetch(`${transportConfig().apiBase}/online`).then((res) =>
-      res.text()
-    )}オンライン ${await fetch(`${transportConfig().apiBase}/rooms`).then((res) => res.json()).then((e) =>
-      Object.keys(e).length
-    )}にんがプレイちゅう`;
-  }
-});
+every(5 * 1000, updateStatus);
 
 async function checkVer() {
   const res = await fetch("/ver");

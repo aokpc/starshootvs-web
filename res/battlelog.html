@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>バトルきろく - Star shoot</title>
+    <link rel="icon" href="/img/p.png">
+    <style>
+        @font-face {
+            font-family: "FZ";
+            src: url("./fz.otf");
+        }
+
+        body {
+            margin: 0;
+            background-color: #141432;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #fff;
+        }
+
+        h1 {
+            font-family: "FZ", sans-serif;
+            text-align: center;
+            color: #ffda60;
+            margin: 24px 0 4px;
+        }
+
+        .sub {
+            text-align: center;
+            margin: 0 0 16px;
+        }
+
+        .summary {
+            text-align: center;
+            font-size: 22px;
+            margin-bottom: 16px;
+        }
+
+        .card {
+            max-width: 760px;
+            margin: 0 auto 20px;
+            background-color: #2b2b2b;
+        }
+
+        .head {
+            font-family: "FZ", sans-serif;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 18px;
+            font-size: 30px;
+            font-weight: 1000;
+        }
+
+        .win {
+            background-color: #29B6F6;
+        }
+
+        .lose {
+            background-color: #e53935;
+        }
+
+        .body {
+            padding: 12px 18px 16px;
+        }
+
+        .meta {
+            display: flex;
+            justify-content: space-between;
+            color: #ccc;
+            font-size: 14px;
+        }
+
+        .players {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 12px;
+            font-size: 22px;
+        }
+
+        .players img {
+            width: 72px;
+            height: 72px;
+            image-rendering: pixelated;
+        }
+
+        .enemy {
+            text-align: right;
+        }
+
+        .finish {
+            text-align: center;
+            color: #ccc;
+            margin-top: 8px;
+        }
+
+        .finish b {
+            color: #ffda60;
+            font-size: 20px;
+        }
+
+        .back {
+            display: block;
+            text-align: center;
+            color: #ffda60;
+            font-size: 24px;
+            margin: 24px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>バトルきろく</h1>
+    <p class="sub">過去の試合の戦績を表示します</p>
+    <p class="summary" id="summary"></p>
+    <div id="list"></div>
+    <a class="back" href="/">トップへもどる</a>
+    <script>
+        const stars = ["starfish", "rabbit", "octopus", "ghost", "mole", "whale", "frog", "slug", "sheep", "squid", "leo", "sagittarius", "pisces", "libra", "cl", "c", "m", "cr", "g", "ph", "ch", "sc", "kk", "b", "v", "ca", "aq", "pe"];
+        let account = { name: "", wins: 0, losses: 0, log: [] };
+        try {
+            account = { ...account, ...JSON.parse(localStorage.getItem("starshoot-account-v1") || "{}") };
+        } catch (e) { }
+        document.getElementById("summary").textContent =
+            `${account.name || "プレイヤー1"}　${account.wins}勝 ${account.losses}敗`;
+        const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+        }[c]));
+        const img = (i) => stars[i] ? `<img src="/img/${stars[i]}1.png" alt="">` : "";
+        const mmss = (sec) => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+        const list = document.getElementById("list");
+        if (!account.log.length) {
+            list.innerHTML = '<p class="sub">まだ記録がありません</p>';
+        }
+        for (const e of account.log) {
+            const d = new Date(e.date);
+            const card = document.createElement("div");
+            card.className = "card";
+            card.innerHTML = `
+            <div class="head ${e.result}">
+                <span>${e.result === "win" ? "WIN" : "LOSE"}</span><span>レート</span>
+            </div>
+            <div class="body">
+                <div class="meta">
+                    <span>試合時間 : ${mmss(e.durationSec || 0)}</span>
+                    <span>試合日時 : ${d.toLocaleString("ja-JP")}</span>
+                </div>
+                <div class="players">
+                    <span>${esc(e.myName)}</span>${img(e.myChara)}${img(e.enemyChara)}
+                    <span class="enemy">${esc(e.enemyName)}</span>
+                </div>
+                ${e.finishSkill ? `<div class="finish">決まり手<br><b>${esc(e.finishSkill)}</b></div>` : ""}
+            </div>`;
+            list.appendChild(card);
+        }
+    </script>
+</body>
+
+</html>

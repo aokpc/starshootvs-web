@@ -13,6 +13,8 @@ export interface GameEvent {
   shotDel?: ShotDel;
   boxHit?: BoxHit;
   lose?: true;
+  name?: string;
+  finishSkill?: string;
   struct?: SetStruct;
   rmstruct?: RmStruct;
   hitstruct?: HitStruct;

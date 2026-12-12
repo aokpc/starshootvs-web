@@ -21,6 +21,7 @@ export class GameSocket {
       this.event(e.data);
     });
     this.socket = socket;
+    this.send({ name: this.game.myName() });
     this.game.socket_side = socket.isOfferer ? 1 : 0;
     this.game.codeHash = box;
     this.game.delete_box = true;
@@ -81,8 +82,8 @@ export class GameSocket {
   shotDel(shotDel: ShotDel) {
     this.send({ shotDel });
   }
-  lose() {
-    this.send({ lose: true });
+  lose(finishSkill?: string) {
+    this.send({ lose: true, finishSkill });
   }
   boxHit(boxHit: BoxHit) {
     this.send({ boxHit });
@@ -129,9 +130,13 @@ export class GameSocket {
         e.skillBegin.extra,
       );
     }
+    if (typeof e.name === "string") {
+      this.game.enemyName = e.name;
+      if (this.game.battleStartAt) this.game.showVs();
+    }
     if (e.lose) {
       this.game.enemy.star!.rotation = Math.PI / 2;
-      this.game.finish("WIN!");
+      this.game.finish("WIN!", e.finishSkill);
       this.game.stop();
       this.game.enemy._anime?.();
     }

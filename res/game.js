@@ -9487,6 +9487,9 @@ class GameSocket {
             this.event(e.data);
         });
         this.socket = socket;
+        this.send({
+            name: this.game.myName()
+        });
         this.game.socket_side = socket.isOfferer ? 1 : 0;
         this.game.codeHash = box;
         this.game.delete_box = true;
@@ -9562,9 +9565,10 @@ class GameSocket {
             shotDel
         });
     }
-    lose() {
+    lose(finishSkill) {
         this.send({
-            lose: true
+            lose: true,
+            finishSkill
         });
     }
     boxHit(boxHit) {
@@ -9607,9 +9611,13 @@ class GameSocket {
         if (e.skillBegin) {
             this.game.skillBegin(this.game.enemy, e.skillBegin.target, e.skillBegin.on, e.skillBegin.extra);
         }
+        if (typeof e.name === "string") {
+            this.game.enemyName = e.name;
+            if (this.game.battleStartAt) this.game.showVs();
+        }
         if (e.lose) {
             this.game.enemy.star.rotation = Math.PI / 2;
-            this.game.finish("WIN!");
+            this.game.finish("WIN!", e.finishSkill);
             this.game.stop();
             this.game.enemy._anime?.();
         }
@@ -10779,8 +10787,204 @@ class TapEventEmitter extends TypedEventEmitter {
     }
 }
 const tapEventEmitter = new TapEventEmitter();
+const UI_HTML = `<style>
+    h1,span{
+        user-select: none;
+    }
+</style>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:0vw;background-color: #EF5350;"> <!--敵コストゲージ区切り色 10-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:10vw;background-color: #EF5350;"> <!--敵コストゲージ区切り色 9-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:20vw;background-color: #EF5350;"> <!--敵コストゲージ区切り色 8-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:30vw;background-color: #EF5350;"> <!--敵コストゲージ区切り色 7-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:40vw;background-color: #EF5350;"> <!--敵コストゲージ区切り色 6-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:60vw;background-color: #EF5350;"> <!--敵コストゲージ区切り色 4-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:70vw;background-color: #EF5350;"> <!--敵コストゲージ区切り色 3-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:80vw;background-color: #EF5350;"> <!--敵コストゲージ区切り色 2-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:90vw;background-color: #EF5350;"> <!--敵コストゲージ区切り色 1-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;top:0px;left:0vw;background-color: #EF5350;"> <!--敵コストゲージ区切り色 0-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:0vw;background-color: #3bf;"> <!--自コストゲージ区切り色 10-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:10vw;background-color: #3bf;"> <!--自コストゲージ区切り色 9-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:20vw;background-color: #3bf;"> <!--自コストゲージ区切り色 8-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:30vw;background-color: #3bf;"> <!--自コストゲージ区切り色 7-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:40vw;background-color: #3bf;"> <!--自コストゲージ区切り色 6-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:60vw;background-color: #3bf;"> <!--自コストゲージ区切り色 4-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:70vw;background-color: #3bf;"> <!--自コストゲージ区切り色 3-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:80vw;background-color: #3bf;"> <!--自コストゲージ区切り色 2-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:90vw;background-color: #3bf;"> <!--自コストゲージ区切り色 1-->
+</h1>
+<h1 class="g"
+    style="display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;left:0vw;background-color: #3bf;"> <!--自コストゲージ区切り色 0-->
+</h1>
+
+
+<div class="g skill-m1" id="skill-m1"
+    style="font-size: 2.5vh; text-align: center; display: block; width: 33vw; height: 6vh; position: absolute;bottom:3.1vh;left:0vw;color: #fffc; background-color: #29B6F6;"> <!--自スキル1技名,スキル1ボタン色-->
+</div>
+<div class="g" id="skill-cost-m1"
+    style="font-weight: bold; font-size: 2.5vh; text-align: center; display: block; width: 33vw; height: 4vh; position: absolute;bottom:2.5vh;left:0vw;color: #fffc;"> <!--自スキル1コスト-->
+</div>
+<div class="g skill-m2" id="skill-m2"
+    style="font-size: 2.5vh; text-align: center;display: block; width: 33vw; height: 6vh; position: absolute;bottom:3.1vh;left:33.3vw;color: #fffc; background-color: #29B6F6;">
+</div>
+<div class="g" id="skill-cost-m2"
+    style="font-weight: bold; font-size: 2.5vh; text-align: center; display: block; width: 33vw; height: 4vh; position: absolute;bottom:2.5vh;left:33.3vw;color: #fffc;"> <!--自スキル2コスト-->
+</div>
+<div class="g skill-m3" id="skill-m3"
+    style="font-size: 2.5vh; text-align: center;display: block; width: 33vw; height: 6vh; position: absolute;bottom:3.1vh;left:66.6vw;color: #fffc; background-color: #29B6F6;">
+</div>
+<div class="g" id="skill-cost-m3"
+    style="font-weight: bold; font-size: 2.5vh; text-align: center; display: block; width: 33vw; height: 4vh; position: absolute;bottom:2.5vh;left:66.6vw;color: #fffc;"> <!--自スキル3コスト-->
+</div>
+<div class="g skill-e1" id="skill-e1"
+    style="font-size: 2.5vh; text-align: center;display: block; width: 33vw; height: 6vh; position: absolute;top: 3.1vh;left:0vw;color: #fffc; background-color: #EF5350;">
+</div>
+<div class="g" id="skill-cost-e1"
+    style="font-weight: bold; font-size: 2.5vh; text-align: center; display: block; width: 33vw; height: 4vh; position: absolute;top:5.7vh;left:0vw;color: #fffc;"> <!--敵スキル1コスト-->
+</div>
+<div class="g skill-e2" id="skill-e2"
+    style="font-size: 2.5vh; text-align: center;display: block; width: 33vw; height: 6vh; position: absolute;top: 3.1vh;left:33.3vw;color: #fffc; background-color: #EF5350;">
+</div>
+<div class="g" id="skill-cost-e2"
+    style="font-weight: bold; font-size: 2.5vh; text-align: center; display: block; width: 33vw; height: 4vh; position: absolute;top:5.7vh;left:33.3vw;color: #fffc;"> <!--敵スキル2コスト-->
+</div>
+<div class="g skill-e3" id="skill-e3"
+    style="font-size: 2.5vh; text-align: center;display: block; width: 33vw; height: 6vh; position: absolute;top: 3.1vh;left:66.6vw;color: #fffc; background-color: #EF5350;">
+</div>
+<div class="g" id="skill-cost-e3"
+    style="font-weight: bold; font-size: 2.5vh; text-align: center; display: block; width: 33vw; height: 4vh; position: absolute;top:5.7vh;left:66.6vw;color: #fffc;"> <!--敵スキル3コスト-->
+</div>
+
+
+<h1 id="ecost"
+    style="display: block; width: 0vw; height: 3vh; position: absolute;top:0;right: 0;background-color: #EF5350;color: #EF5350;"> <!--敵ゲージ色,不明-->
+</h1>
+<h1 id="mcost"
+    style="display: block; width: 0vw; height: 3vh; position: absolute;bottom:0;left: 0;background-color: #29B6F6;color: #29B6F6"> <!--自ゲージ色,不明-->
+</h1>
+<h1 id="ecostxt"
+    style="text-align: center; width: 100vw;height: 3vh; font-size: 2.5vh;position: absolute;top: 0;left: 0vw;color: #fffc;"> <!--敵コスト表示色-->
+    0
+</h1>
+<h1 id="mcostxt"
+    style="text-align: center;width: 100vw;height: 3vh; font-size: 2.5vh;position: absolute;bottom:0;left: 0vw;color: #fffc"> <!--自コスト表示色-->
+    0
+</h1>
+<div style="height: 100vh; width: 70vh;margin-left: auto; margin-right: auto;" id="shoot"></div>
+<h1 id="status"
+    style="width:100vw; text-align: center; user-select: none; display: block; font-size: 2.5vh; position: absolute;top:50vh;right: 0;color: #fffc;"> <!--探しています・・・色-->
+</h1>
+<h1 id="emojim"
+    style="width:100vw; text-align: center; user-select: none; display: block; font-size: 2.5vh; position: absolute;top:75vh;right: 0;color: #29B6F6;"> 
+</h1>
+<h1 id="emojie"
+    style="width:100vw; text-align: center; user-select: none; display: block; font-size: 2.5vh; position: absolute;top:25vh;right: 0;color: #EF5350;">
+</h1>
+
+<div id="vs" style="display:none; position:absolute; top:32vh; left:0; width:100vw; z-index:10; pointer-events:none;">
+  <div style="background-color:#e53935; color:#fff; font-size:4vh; padding:1vh 3vw; text-align:right;">
+    <span id="vs-enemy" style="display:inline-block; transform:rotate(180deg);"></span>
+  </div>
+  <div style="text-align:center; font-size:9vh; font-weight:1000; color:#fff; text-shadow:4px 4px 0 #000; margin:-4.5vh 0;">VS</div>
+  <div style="background-color:#29B6F6; color:#fff; font-size:4vh; padding:1vh 3vw;">
+    <span id="vs-me"></span>
+  </div>
+</div>
+`;
+const ACCOUNT_KEY = "starshoot-account-v1";
+const LOG_MAX = 100;
+function defaultAccount() {
+    return {
+        name: "",
+        wins: 0,
+        losses: 0,
+        charaSkills: {},
+        emotes: [
+            "⭐️",
+            "💦",
+            "💢",
+            "❤️"
+        ],
+        customCode: "",
+        roomCode: "",
+        log: []
+    };
+}
+function storage() {
+    try {
+        return globalThis.localStorage;
+    } catch (_e) {
+        return undefined;
+    }
+}
+function loadAccount(store = storage()) {
+    const account = defaultAccount();
+    try {
+        const raw = store?.getItem(ACCOUNT_KEY);
+        if (!raw) return account;
+        const parsed = JSON.parse(raw);
+        return {
+            ...account,
+            ...parsed,
+            charaSkills: parsed.charaSkills ?? {},
+            emotes: Array.isArray(parsed.emotes) && parsed.emotes.length ? parsed.emotes : account.emotes,
+            log: Array.isArray(parsed.log) ? parsed.log : []
+        };
+    } catch (_e) {
+        return account;
+    }
+}
+function saveAccount(account, store = storage()) {
+    try {
+        store?.setItem(ACCOUNT_KEY, JSON.stringify(account));
+    } catch (_e) {}
+}
+function recordBattle(account, log, store = storage()) {
+    if (log.result === "win") account.wins++;
+    else account.losses++;
+    account.log.unshift(log);
+    account.log = account.log.slice(0, LOG_MAX);
+    saveAccount(account, store);
+}
+const account = loadAccount();
 oncontextmenu = (e)=>e.preventDefault();
-let UI;
+const UI = UI_HTML;
 const bgm = new Audio();
 document.body.appendChild(bgm);
 let bgm_home;
@@ -11300,7 +11504,6 @@ addEventListener("click", ()=>{
     await Dapp.init({
         background: "#000000"
     });
-    UI = await fetch("/ui.html").then((res)=>res.text());
     ver = parseInt(await fetch("/ver").then((res)=>res.text()));
     document.getElementById("ver").innerText = `ver.${new Date(ver).toLocaleTimeString()} (${ver})`;
     document.getElementById("st").innerText = `${await fetch(`${transportConfig().apiBase}/online`).then((res)=>res.text())}オンライン ${await fetch(`${transportConfig().apiBase}/rooms`).then((res)=>res.json()).then((e)=>Object.keys(e).length)}にんがプレイちゅう`;
@@ -11369,6 +11572,32 @@ function select() {
         document.getElementById("select").innerHTML += `<button type="button" style="background-color: #0000;" onclick="skillSelect(${i})"><img style="width: 85px;" src="/img/${e}1.png" alt=""></button>`;
     });
 }
+function setupRunArea() {
+    const kakin = window.kakin;
+    document.getElementById("run").innerHTML = `<p style="text-align:center;font-size:24px;">${account.wins}勝 ${account.losses}敗 ` + `<a href="/battlelog.html" style="color:#ffda60;">バトルきろく</a></p>` + '<input style="margin:10px 0 10px 0;" class="input" id="name" placeholder="なまえ" type="text">' + '<input style="margin:10px 0 10px 0;" class="input" id="id" placeholder="ルーム ID" type="text">' + '<input style="margin:10px 0 10px 0;" class="input" id="emoji" placeholder="エモート(4つを+区切り)" type="text">' + (kakin ? '<input style="margin:10px 0 10px 0;" class="input" id="custom" placeholder="カスタムせいじん(<Skin1>+<Skin2>)" type="text">' + '<button type="button" onclick="preview()" style="margin:10px 0 10px 0;" class="run">カスタムせいじんのプレビュー</button>' : "") + '<button type="button" onclick="run()" style="margin:10px 0 10px 0;" class="run">▶︎あそぶ</button>';
+    const name = document.getElementById("name");
+    const id = document.getElementById("id");
+    const emoji = document.getElementById("emoji");
+    const custom = document.getElementById("custom");
+    name.value = account.name;
+    id.value = url.searchParams.get("code") || account.roomCode;
+    emoji.value = account.emotes.join("+");
+    if (custom) custom.value = account.customCode;
+    const save = ()=>{
+        account.name = name.value;
+        account.roomCode = id.value;
+        const emotes = emoji.value.split("+").filter((e)=>e);
+        if (emotes.length) account.emotes = emotes;
+        if (custom) account.customCode = custom.value;
+        saveAccount(account);
+    };
+    [
+        name,
+        id,
+        emoji,
+        custom
+    ].forEach((el)=>el?.addEventListener("change", save));
+}
 function skillSelect(i) {
     if (globalThis.dev) {
         for(let i = 1; i < document.getElementById("select").childNodes.length; i++){
@@ -11387,11 +11616,7 @@ function skillSelect(i) {
         skill_list.forEach((skill)=>{
             document.getElementById("skill-select2").innerHTML += `<option value="${skill.id}">${skill.id} ${skill.name} [${skill.X ? "X" : skill.cost}] ${"P".repeat(skill.p)}</option>`;
         });
-        document.getElementById("run").innerHTML = '<input style="margin:10px 0 10px 0;" class="input" id="id" placeholder="ルーム ID" type="text"><button type="button" onclick="run()" class="run">▶︎あそぶ</button>';
-        if (window.kakin) {
-            document.getElementById("run").innerHTML = '<input style="margin:10px 0 10px 0;" class="input" id="id" placeholder="ルーム ID" type="text"><input style="margin:10px 0 10px 0;" class="input" id="custom" placeholder="カスタムせいじん(<Skin1>+<Skin2>)" value="" type="text"><button type="button" onclick="preview()" style="margin:10px 0 10px 0;" class="run">カスタムせいじんのプレビュー</button><button type="button" onclick="run()" style="margin:10px 0 10px 0;" class="run">▶︎あそぶ</button>';
-        }
-        document.getElementById("id").value = url.searchParams.get("code") || "";
+        setupRunArea();
         return;
     }
     chara = i;
@@ -11424,11 +11649,28 @@ function skillSelect(i) {
         const skill = skillById(e);
         document.getElementById("skill-select2").innerHTML += `<option value="${e}">${skill.name} [${skill.X ? "X" : skill.cost}] ${"P".repeat(skill.p)}</option>`;
     });
-    document.getElementById("run").innerHTML = '<input style="margin:10px 0 10px 0;" class="input" id="id" placeholder="ルーム ID" type="text"><button type="button" onclick="run()" class="run">▶︎あそぶ</button>';
-    if (window.kakin) {
-        document.getElementById("run").innerHTML = '<input style="margin:10px 0 10px 0;" class="input" id="id" placeholder="ルーム ID" type="text"><input style="margin:10px 0 10px 0;" class="input" id="emoji" placeholder="エモート" type="text"><input style="margin:10px 0 10px 0;" class="input" id="custom" placeholder="カスタムせいじん(<Skin1>+<Skin2>)" value="" type="text"><button type="button" onclick="preview()" style="margin:10px 0 10px 0;" class="run">カスタムせいじんのプレビュー</button><button type="button" onclick="run()" style="margin:10px 0 10px 0;" class="run">▶︎あそぶ</button>';
-    }
-    document.getElementById("id").value = url.searchParams.get("code") || "";
+    setupRunArea();
+    const saved = account.charaSkills[i];
+    [
+        0,
+        1,
+        2
+    ].forEach((n)=>{
+        const select = document.getElementById(`skill-select${n}`);
+        if (saved && [
+            ...select.options
+        ].some((o)=>Number(o.value) === saved[n])) {
+            select.value = String(saved[n]);
+        }
+        select.onchange = ()=>{
+            account.charaSkills[i] = [
+                0,
+                1,
+                2
+            ].map((m)=>Number(document.getElementById(`skill-select${m}`).value));
+            saveAccount(account);
+        };
+    });
     document.getElementById("desc").innerHTML = `<h1 style="text-align: center;">${skills.name}</h1><h3 style="text-align: center; font-family: 'MS Gothic', sans-serif;">${skills.desc}</h3>`;
 }
 function restart() {
@@ -11492,11 +11734,22 @@ async function run() {
     if (code === "s") {
         code = "o" + Math.floor(Math.random() * 0xffffff).toString(16);
     }
-    start(chara, [
-        Number(document.getElementById("skill-select0").value),
-        Number(document.getElementById("skill-select1").value),
-        Number(document.getElementById("skill-select2").value)
-    ], code);
+    const skill = [
+        0,
+        1,
+        2
+    ].map((n)=>Number(document.getElementById(`skill-select${n}`).value));
+    account.name = document.getElementById("name")?.value ?? account.name;
+    account.roomCode = document.getElementById("id").value;
+    const emojiInput = document.getElementById("emoji");
+    if (emojiInput?.value) {
+        account.emotes = emojiInput.value.split(/[+,]/).filter((e)=>e);
+    }
+    const customInput = document.getElementById("custom");
+    if (customInput) account.customCode = customInput.value;
+    account.charaSkills[chara] = skill;
+    saveAccount(account);
+    start(chara, skill, code);
 }
 async function preview() {
     document.getElementById("preview").innerHTML = "";
@@ -11517,12 +11770,7 @@ async function preview() {
 }
 async function start(i, skill, code) {
     const custom = document.getElementById("custom") ? document.getElementById("custom").value.split("+") : [];
-    const emojis = document.getElementById("emoji") ? document.getElementById("emoji").value.split(",").map((e)=>e.length === 2 || e.length === 1 ? e : "ｱﾎ") : [
-        "⭐️",
-        "💦",
-        "💢",
-        "❤️"
-    ];
+    const emojis = account.emotes.map((e)=>e.length === 2 || e.length === 1 ? e : "ｱﾎ");
     const base = document.getElementById("base");
     base.innerHTML = UI;
     setApp(new PIXI.Application());
@@ -11553,6 +11801,9 @@ class Game {
     box_rules;
     delete_box;
     result;
+    enemyName;
+    battleStartAt;
+    recorded;
     _update;
     _shrink;
     mouse;
@@ -11571,6 +11822,9 @@ class Game {
         this.emojis = emojis;
         this.codeHash = 0;
         this.delete_box = false;
+        this.enemyName = "";
+        this.battleStartAt = 0;
+        this.recorded = false;
         this.mouse = {
             x: 0
         };
@@ -11764,6 +12018,8 @@ class Game {
         }
     }
     async init() {
+        this.battleStartAt = Date.now();
+        this.showVs();
         this.delete_box = true;
         this.skillcount = {
             0: 0,
@@ -12019,8 +12275,9 @@ class Game {
         });
         this.me.hit = (s, by)=>{
             if (s == 1 && this.start == 1 && by && by.enemy == this.me) {
-                this.finish("Lose...");
-                this.gs.lose();
+                const finishSkill = by.parent.define.name;
+                this.finish("Lose...", finishSkill);
+                this.gs.lose(finishSkill);
                 this.stop();
                 this.me._anime?.();
                 this.me._move?.();
@@ -12269,10 +12526,36 @@ class Game {
         btn.onclick = ()=>restart();
         this.base.appendChild(btn);
     }
-    finish(result) {
+    finish(result, finishSkill) {
         if (this.result) return;
         this.result = result;
         this.status(result);
+        if (!this.recorded && this.battleStartAt) {
+            this.recorded = true;
+            recordBattle(account, {
+                date: Date.now(),
+                result: result === "WIN!" ? "win" : "lose",
+                myName: account.name || "プレイヤー1",
+                enemyName: this.enemyName || "プレイヤー2",
+                myChara: this.me.i,
+                enemyChara: this.enemy.i,
+                finishSkill,
+                durationSec: Math.round((Date.now() - this.battleStartAt) / 1000)
+            });
+        }
+    }
+    myName() {
+        return account.name || "プレイヤー1";
+    }
+    showVs() {
+        const vs = document.getElementById("vs");
+        if (!vs) return;
+        document.getElementById("vs-me").innerText = account.name || "プレイヤー1";
+        document.getElementById("vs-enemy").innerText = this.enemyName || "プレイヤー2";
+        vs.style.display = "block";
+        setTimeout(()=>{
+            vs.style.display = "none";
+        }, 2500);
     }
     stop(i = 0) {
         try {

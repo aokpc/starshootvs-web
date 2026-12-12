@@ -25,10 +25,19 @@ import {
   setTextureSet,
 } from "./state.ts";
 import { every } from "./tick.ts";
+import { UI_HTML } from "./ui.ts";
+import {
+  type Account,
+  loadAccount,
+  recordBattle,
+  saveAccount,
+} from "./account.ts";
+
+const account: Account = loadAccount();
 
 oncontextmenu = (e) => e.preventDefault();
 
-let UI: string;
+const UI = UI_HTML;
 const bgm = new Audio();
 document.body.appendChild(bgm);
 let bgm_home: string;
@@ -143,7 +152,6 @@ addEventListener("click", () => {
 }, { once: true });
 (async () => {
   await Dapp.init({ background: "#000000" });
-  UI = await fetch("/ui.html").then((res) => res.text());
   ver = parseInt(await fetch("/ver").then((res) => res.text()));
   document.getElementById("ver")!.innerText = `ver.${new Date(ver).toLocaleTimeString()
     } (${ver})`;
@@ -242,6 +250,43 @@ function select() {
       `<button type="button" style="background-color: #0000;" onclick="skillSelect(${i})"><img style="width: 85px;" src="/img/${e}1.png" alt=""></button>`;
   });
 }
+
+// 名前・部屋コード・エモート・カスタムコード入力と戦績表示。
+// 入力値はアカウント (localStorage) から復元し、変更のたびに保存する。
+function setupRunArea() {
+  const kakin = (window as any).kakin;
+  document.getElementById("run")!.innerHTML =
+    `<p style="text-align:center;font-size:24px;">${account.wins}勝 ${account.losses}敗 ` +
+    `<a href="/battlelog.html" style="color:#ffda60;">バトルきろく</a></p>` +
+    '<input style="margin:10px 0 10px 0;" class="input" id="name" placeholder="なまえ" type="text">' +
+    '<input style="margin:10px 0 10px 0;" class="input" id="id" placeholder="ルーム ID" type="text">' +
+    '<input style="margin:10px 0 10px 0;" class="input" id="emoji" placeholder="エモート(4つを+区切り)" type="text">' +
+    (kakin
+      ? '<input style="margin:10px 0 10px 0;" class="input" id="custom" placeholder="カスタムせいじん(<Skin1>+<Skin2>)" type="text">' +
+        '<button type="button" onclick="preview()" style="margin:10px 0 10px 0;" class="run">カスタムせいじんのプレビュー</button>'
+      : "") +
+    '<button type="button" onclick="run()" style="margin:10px 0 10px 0;" class="run">▶︎あそぶ</button>';
+  const name = document.getElementById("name") as HTMLInputElement;
+  const id = document.getElementById("id") as HTMLInputElement;
+  const emoji = document.getElementById("emoji") as HTMLInputElement;
+  const custom = document.getElementById("custom") as HTMLInputElement | null;
+  name.value = account.name;
+  id.value = url.searchParams.get("code") || account.roomCode;
+  emoji.value = account.emotes.join("+");
+  if (custom) custom.value = account.customCode;
+  const save = () => {
+    account.name = name.value;
+    account.roomCode = id.value;
+    const emotes = emoji.value.split("+").filter((e) => e);
+    if (emotes.length) account.emotes = emotes;
+    if (custom) account.customCode = custom.value;
+    saveAccount(account);
+  };
+  [name, id, emoji, custom].forEach((el) =>
+    el?.addEventListener("change", save)
+  );
+}
+
 export function skillSelect(i: number) {
   if ((globalThis as any).dev) {
     for (
@@ -276,14 +321,7 @@ export function skillSelect(i: number) {
         }] ${"P".repeat(skill.p)}</option>`;
     });
 
-    document.getElementById("run")!.innerHTML =
-      '<input style="margin:10px 0 10px 0;" class="input" id="id" placeholder="ルーム ID" type="text"><button type="button" onclick="run()" class="run">▶︎あそぶ</button>';
-    if ((window as any).kakin) {
-      document.getElementById("run")!.innerHTML =
-        '<input style="margin:10px 0 10px 0;" class="input" id="id" placeholder="ルーム ID" type="text"><input style="margin:10px 0 10px 0;" class="input" id="custom" placeholder="カスタムせいじん(<Skin1>+<Skin2>)" value="" type="text"><button type="button" onclick="preview()" style="margin:10px 0 10px 0;" class="run">カスタムせいじんのプレビュー</button><button type="button" onclick="run()" style="margin:10px 0 10px 0;" class="run">▶︎あそぶ</button>';
-    }
-    (document.getElementById("id") as HTMLInputElement).value =
-      url.searchParams.get("code") || "";
+    setupRunArea();
     return;
   }
   chara = i;
@@ -332,14 +370,26 @@ export function skillSelect(i: number) {
       }</option>`;
   });
 
-  document.getElementById("run")!.innerHTML =
-    '<input style="margin:10px 0 10px 0;" class="input" id="id" placeholder="ルーム ID" type="text"><button type="button" onclick="run()" class="run">▶︎あそぶ</button>';
-  if ((window as any).kakin) {
-    document.getElementById("run")!.innerHTML =
-      '<input style="margin:10px 0 10px 0;" class="input" id="id" placeholder="ルーム ID" type="text"><input style="margin:10px 0 10px 0;" class="input" id="emoji" placeholder="エモート" type="text"><input style="margin:10px 0 10px 0;" class="input" id="custom" placeholder="カスタムせいじん(<Skin1>+<Skin2>)" value="" type="text"><button type="button" onclick="preview()" style="margin:10px 0 10px 0;" class="run">カスタムせいじんのプレビュー</button><button type="button" onclick="run()" style="margin:10px 0 10px 0;" class="run">▶︎あそぶ</button>';
-  }
-  (document.getElementById("id") as HTMLInputElement).value =
-    url.searchParams.get("code") || "";
+  setupRunArea();
+  // このキャラで前回選んだスキルを復元し、変更を履歴に保存する
+  const saved = account.charaSkills[i];
+  [0, 1, 2].forEach((n) => {
+    const select = document.getElementById(
+      `skill-select${n}`,
+    ) as HTMLSelectElement;
+    if (saved && [...select.options].some((o) => Number(o.value) === saved[n])) {
+      select.value = String(saved[n]);
+    }
+    select.onchange = () => {
+      account.charaSkills[i] = [0, 1, 2].map((m) =>
+        Number(
+          (document.getElementById(`skill-select${m}`) as HTMLSelectElement)
+            .value,
+        )
+      ) as [number, number, number];
+      saveAccount(account);
+    };
+  });
 
   document.getElementById("desc")!.innerHTML = `<h1 style="text-align: center;">${skills.name}</h1><h3 style="text-align: center; font-family: 'MS Gothic', sans-serif;">${skills.desc}</h3>`;
 }
@@ -420,20 +470,27 @@ export async function run() {
   if (code === "s") {
     code = "o" + Math.floor(Math.random() * 0xffffff).toString(16);
   }
-  start(chara, [
+  const skill = [0, 1, 2].map((n) =>
     Number(
-      (document.getElementById("skill-select0") as HTMLInputElement)
+      (document.getElementById(`skill-select${n}`) as HTMLInputElement)
         .value,
-    ),
-    Number(
-      (document.getElementById("skill-select1") as HTMLInputElement)
-        .value,
-    ),
-    Number(
-      (document.getElementById("skill-select2") as HTMLInputElement)
-        .value,
-    ),
-  ], code);
+    )
+  ) as [number, number, number];
+  // アカウントに保存 (名前・部屋コード・エモート・カスタム・スキル履歴)
+  account.name =
+    (document.getElementById("name") as HTMLInputElement | null)?.value ??
+      account.name;
+  account.roomCode =
+    (document.getElementById("id") as HTMLInputElement).value;
+  const emojiInput = document.getElementById("emoji") as HTMLInputElement | null;
+  if (emojiInput?.value) {
+    account.emotes = emojiInput.value.split(/[+,]/).filter((e) => e);
+  }
+  const customInput = document.getElementById("custom") as HTMLInputElement | null;
+  if (customInput) account.customCode = customInput.value;
+  account.charaSkills[chara] = skill;
+  saveAccount(account);
+  start(chara, skill, code);
 }
 export async function preview() {
   document.getElementById("preview")!.innerHTML = "";
@@ -459,11 +516,9 @@ async function start(i: number, skill: [number, number, number], code: string) {
       "+",
     )
     : [];
-  const emojis = document.getElementById("emoji")
-    ? (document.getElementById("emoji") as HTMLInputElement).value.split(
-      ",",
-    ).map((e) => (e.length === 2 || e.length === 1) ? e : "ｱﾎ")
-    : ["⭐️", "💦", "💢", "❤️"];
+  const emojis = account.emotes.map((e) =>
+    (e.length === 2 || e.length === 1) ? e : "ｱﾎ"
+  );
   const base = document.getElementById("base")!;
   base.innerHTML = UI;
   setApp(new PIXI.Application());
@@ -472,7 +527,13 @@ async function start(i: number, skill: [number, number, number], code: string) {
     resizeTo: document.getElementById("shoot")!,
   });
 
-  debug = new Game(i, skill, code, custom, emojis.length === 4 ? emojis : ["⭐️", "💦", "💢", "❤️"]);
+  debug = new Game(
+    i,
+    skill,
+    code,
+    custom,
+    emojis.length === 4 ? emojis : ["⭐️", "💦", "💢", "❤️"],
+  );
 }
 
 export class Game {
@@ -491,6 +552,9 @@ export class Game {
   delete_box: boolean = false;
   // 勝敗が決まったら "WIN!" / "Lose..."。切断メッセージで上書きしない
   result?: string;
+  enemyName = "";
+  battleStartAt = 0;
+  private recorded = false;
   _update?: () => void;
   _shrink?: () => void;
   mouse: { x: number } = { x: 0 };
@@ -709,6 +773,8 @@ export class Game {
     }
   }
   async init() {
+    this.battleStartAt = Date.now();
+    this.showVs();
     this.delete_box = true;
     this.skillcount = { 0: 0, 1: 0, 2: 0 };
 
@@ -986,8 +1052,9 @@ export class Game {
     });
     this.me.hit = (s, by) => {
       if (s == 1 && this.start == 1 && by && by.enemy == this.me) {
-        this.finish("Lose...");
-        this.gs.lose();
+        const finishSkill = by.parent.define.name;
+        this.finish("Lose...", finishSkill);
+        this.gs.lose(finishSkill);
         this.stop();
         this.me._anime?.();
         this.me._move?.();
@@ -1314,10 +1381,38 @@ export class Game {
     btn.onclick = () => restart();
     this.base.appendChild(btn);
   }
-  finish(result: string) {
+  finish(result: string, finishSkill?: string) {
     if (this.result) return;
     this.result = result;
     this.status(result);
+    if (!this.recorded && this.battleStartAt) {
+      this.recorded = true;
+      recordBattle(account, {
+        date: Date.now(),
+        result: result === "WIN!" ? "win" : "lose",
+        myName: account.name || "プレイヤー1",
+        enemyName: this.enemyName || "プレイヤー2",
+        myChara: this.me.i,
+        enemyChara: this.enemy.i,
+        finishSkill,
+        durationSec: Math.round((Date.now() - this.battleStartAt) / 1000),
+      });
+    }
+  }
+  myName() {
+    return account.name || "プレイヤー1";
+  }
+  showVs() {
+    const vs = document.getElementById("vs");
+    if (!vs) return;
+    document.getElementById("vs-me")!.innerText = account.name ||
+      "プレイヤー1";
+    document.getElementById("vs-enemy")!.innerText = this.enemyName ||
+      "プレイヤー2";
+    vs.style.display = "block";
+    setTimeout(() => {
+      vs.style.display = "none";
+    }, 2500);
   }
   stop(i = 0) {
     try {

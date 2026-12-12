@@ -88,7 +88,7 @@ class ClockSync {
       this.samples.push({ rtt: now - t0, offset: peerNow - (t0 + now) / 2 });
       // RTT最小のサンプルが最も正確
       const best = this.samples.reduce((a, b) => (a.rtt <= b.rtt ? a : b));
-      this.offset = best.offset;
+      this.offset = Math.round(best.offset);
       return true;
     }
     return false;

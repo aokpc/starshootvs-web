@@ -293,7 +293,7 @@ export const structs: StructureDef[] = [
     interval: {
       ms: 2800,
       handler: function (t: number) {
-        this.x = this.extra!.x;
+        if (this.extra?.x !== undefined) this.x = this.extra.x;
         this.skill(247)
       },
     },

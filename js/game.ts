@@ -1332,7 +1332,7 @@ export class Game {
     on?: number,
   ) {
     if (star == this.me) {
-      x = star.st.position;
+      x ??= star.st.position;
       on = Date.now() + 200;
       id = star.structures.length;
       if (this.start) {
@@ -1353,6 +1353,7 @@ export class Game {
         this.enemy,
         this,
         x,
+        extra,
       );
     } else if (on && x) {
       const late = (on - Date.now()) > 0 ? (on - Date.now()) : 0;
@@ -1364,6 +1365,7 @@ export class Game {
           this.me,
           this,
           x!,
+          extra,
         );
       }, late);
     }

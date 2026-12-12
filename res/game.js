@@ -64,7 +64,8 @@ function ensureTimer() {
                 continue;
             }
             if (now >= task.next) {
-                task.next = now + task.ms;
+                task.next += task.ms;
+                if (task.next <= now) task.next = now + task.ms;
                 task.fn();
             }
         }
@@ -10252,7 +10253,7 @@ const structs = [
         interval: {
             ms: 2800,
             handler: function(t) {
-                this.x = this.extra.x;
+                if (this.extra?.x !== undefined) this.x = this.extra.x;
                 this.skill(247);
             }
         }
@@ -10490,7 +10491,7 @@ class ClockSync {
                 offset: peerNow - (t0 + now) / 2
             });
             const best = this.samples.reduce((a, b)=>a.rtt <= b.rtt ? a : b);
-            this.offset = best.offset;
+            this.offset = Math.round(best.offset);
             return true;
         }
         return false;
@@ -12516,7 +12517,7 @@ class Game {
     }
     setStruct(star, type, x, extra, id, on) {
         if (star == this.me) {
-            x = star.st.position;
+            x ??= star.st.position;
             on = Date.now() + 200;
             id = star.structures.length;
             if (this.start) {
@@ -12530,11 +12531,11 @@ class Game {
                     }
                 });
             }
-            star.structures[id] = new Structure(structs[type], id, this.me, this.enemy, this, x);
+            star.structures[id] = new Structure(structs[type], id, this.me, this.enemy, this, x, extra);
         } else if (on && x) {
             const late = on - Date.now() > 0 ? on - Date.now() : 0;
             setTimeout(()=>{
-                this.enemy.structures[id] = new Structure(structs[type], id, this.enemy, this.me, this, x);
+                this.enemy.structures[id] = new Structure(structs[type], id, this.enemy, this.me, this, x, extra);
             }, late);
         }
     }

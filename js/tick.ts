@@ -20,8 +20,11 @@ function ensureTimer() {
         continue;
       }
       if (now >= task.next) {
-        // 遅れが溜まっても一気に追いつかず、次回を現在基準にする
-        task.next = now + task.ms;
+        // 周期を維持する (現在基準にすると10msポーリング分だけ
+        // 毎回遅れて、画面間で弾の進行速度がずれる)。
+        // 大きく遅れた場合は追いつかず現在基準に戻す。
+        task.next += task.ms;
+        if (task.next <= now) task.next = now + task.ms;
         task.fn();
       }
     }

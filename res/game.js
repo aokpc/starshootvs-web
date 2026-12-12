@@ -9960,7 +9960,7 @@ class BotSocket extends EventTarget {
                 const time = (this.screenY - shot.y) / vy;
                 if (time < 0 || time > 1200) continue;
                 const predX = shot.x + vx * time;
-                if (Math.abs(predX - this.screenX) > 55) continue;
+                if (Math.abs(predX - this.screenX) > 55 * 1.5) continue;
                 if (!threat || time < threat.time) threat = {
                     predX,
                     time
@@ -9968,7 +9968,7 @@ class BotSocket extends EventTarget {
             }
         }
         if (!threat) return undefined;
-        const away = threat.predX > this.screenX ? 170 : -170;
+        const away = threat.predX > this.screenX ? 170 * 1.5 : -170 * 1.5;
         let position = this.position + away;
         if (position < 60 || position > 640) position = this.position - away;
         return Math.max(60, Math.min(640, position));

@@ -148,7 +148,10 @@ export class Shot {
         }
         //
       }
-      if (x < 710 && x > -10 && y > -10 && y < 1010) {
+      // 弾の半径分だけ描画範囲を広げる (大きい弾が画面端で
+      // 急に消えたり、最後の描画が残って停止して見えたりしない)
+      const r = s * 7 / 2;
+      if (x < 710 + r && x > -10 - r && y > -10 - r && y < 1010 + r) {
         if (this.graphics) {
           this.graphics.clear();
           if (def.obake && (this.by - my) > (1200 - parent.game.me.st.y)) {
@@ -189,11 +192,16 @@ export class Shot {
           }
           app.stage.addChild(this.graphics);
         } else if (this.sprite) {
+          this.sprite.visible = true;
           this.sprite.width = parse(s * 7);
           this.sprite.height = parse(s * 7);
           this.sprite.x = parse(x);
           this.sprite.y = parse(y);
         }
+      } else {
+        // 画面外では最後の描画を残さない
+        this.graphics?.clear();
+        if (this.sprite) this.sprite.visible = false;
       }
       if (x > 1400 || x < -700 || y < -1000 || y > 2000) {
         this.remove();

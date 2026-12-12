@@ -9790,7 +9790,8 @@ class Shot {
                     }
                 }
             }
-            if (x < 710 && x > -10 && y > -10 && y < 1010) {
+            const r = s * 7 / 2;
+            if (x < 710 + r && x > -10 - r && y > -10 - r && y < 1010 + r) {
                 if (this.graphics) {
                     this.graphics.clear();
                     if (def.obake && this.by - my > 1200 - parent.game.me.st.y) {
@@ -9813,11 +9814,15 @@ class Shot {
                     }
                     app.stage.addChild(this.graphics);
                 } else if (this.sprite) {
+                    this.sprite.visible = true;
                     this.sprite.width = parse(s * 7);
                     this.sprite.height = parse(s * 7);
                     this.sprite.x = parse(x);
                     this.sprite.y = parse(y);
                 }
+            } else {
+                this.graphics?.clear();
+                if (this.sprite) this.sprite.visible = false;
             }
             if (x > 1400 || x < -700 || y < -1000 || y > 2000) {
                 this.remove();

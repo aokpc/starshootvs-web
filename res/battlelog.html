@@ -183,7 +183,7 @@
                     <span>試合日時 : ${d.toLocaleString("ja-JP")}</span>
                 </div>
                 <div class="players">
-                    <span>${esc(e.myName)}</span>${img(e.myChara, e.myCustom, "#29B6F6", e.result === "lose")}${img(e.enemyChara, e.enemyCustom, "#EF5350", e.result === "win")}
+                    <span>${esc(e.myName)}</span>${img(e.myChara, e.myCustom, "#ffda60", e.result === "lose")}${img(e.enemyChara, e.enemyCustom, "#ffda60", e.result === "win")}
                     <span class="enemy">${esc(e.enemyName)}</span>
                 </div>
                 ${e.finishSkill ? `<div class="finish">決まり手<br><b>${esc(e.finishSkill)}</b></div>` : ""}

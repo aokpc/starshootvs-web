@@ -1154,7 +1154,7 @@ export class Game {
       Star.y = parse(this.me.st.y);
       this.me.emoji.x = Star.x;
       this.me.emoji.y = parse(this.me.st.y - 80);
-      this.me.emoji.scale.set(parse(64) / 48);
+      this.me.emoji.scale.set(parse(64 * 0.7) / 48);
     });
     this.me.hit = (s, by) => {
       if (s == 1 && this.start == 1 && by && by.enemy == this.me) {
@@ -1492,7 +1492,7 @@ export class Game {
       Star.y = parse(1000 - this.enemy.st.y);
       this.enemy.emoji.x = Star.x;
       this.enemy.emoji.y = parse(1000 - this.enemy.st.y + 80);
-      this.enemy.emoji.scale.set(parse(64) / 48);
+      this.enemy.emoji.scale.set(parse(64 * 0.7) / 48);
     });
   }
   showRestart() {

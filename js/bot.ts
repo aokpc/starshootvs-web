@@ -6,26 +6,41 @@
 // - 相手の弾が当たる軌道なら避ける (最優先)
 // - 箱を攻撃してPを出す (Pが足りない間は箱優先)
 // - 自分側に落ちてくるPを回収する
-// - Pが揃ったら相手に合わせて3技を打つ
+// - Pが揃ったら相手の少し先に合わせて移動し、技3のコストが貯まるまで待って打つ
 //
 // 人間プレイヤーのクライアントが担う判定のうち、bot側の分はここで行う:
 // - botの弾が箱に当たった -> boxHit (+ shotDel) を送る
 // - botがPを取った -> st(p) + boxHit type1 を送る
 // - プレイヤーの弾がbotに当たった -> lose を送る
+// - 構造物スキル: 設置 (struct)・定期発射 (skillstruct)・被弾 (onhit/rmstruct)
+//   は所有者側の判定なので、bot側で構造物をシミュレーションして送る
 // 座標はbot自身のフレーム (position/y) で持ち、画面座標とは
 // 点対称 (700-x, 1000-y) で変換する。
 
 import type { Game } from "./game.ts";
 import type { GameTransport } from "./P2PSocket.ts";
 import { chara_list, skillById } from "./skill.ts";
+import { structs } from "./struct.ts";
 import { box_speeds } from "./state.ts";
 import { every } from "./tick.ts";
-import type { GameEvent } from "./types.ts";
+import type { GameEvent, SkillDef, StructureDef } from "./types.ts";
 
 export interface BotOptions {
   chara?: number;
   skillSelect?: [number, number, number];
   name?: string;
+}
+
+interface BotStruct {
+  id: number;
+  type: number;
+  define: StructureDef;
+  x: number;
+  extra?: Record<string, number>;
+  alive: boolean;
+  skillcount: number;
+  cancelInterval?: () => void;
+  chien0Timer?: ReturnType<typeof setTimeout>;
 }
 
 const COST_SPEED = 0.5; // 10msあたり (game.ts の cost_speed と同じ)
@@ -60,6 +75,9 @@ export class BotSocket extends EventTarget implements GameTransport {
   // ロックオン中の箱。壊れるか画面外へ出るまで狙い続ける
   private lockedBox?: { allive: boolean; x: number; y: number; d: number; v: number };
   private drillHits = new WeakMap<object, Map<object, number>>();
+  // bot側でシミュレーションする構造物 (index = 構造物id)
+  private structures: BotStruct[] = [];
+  private structHitShots = new WeakSet<object>();
 
   constructor(private game: Game, options: BotOptions = {}) {
     super();
@@ -98,6 +116,7 @@ export class BotSocket extends EventTarget implements GameTransport {
   send(data: GameEvent) {
     if (data.lose) {
       this.active = false;
+      this.clearStructures();
       return;
     }
     if (data.start) {
@@ -114,6 +133,7 @@ export class BotSocket extends EventTarget implements GameTransport {
         this.skillcount = [0, 0, 0];
         this.cooldownUntil = [0, 0, 0];
         this.dead = false;
+        this.clearStructures();
         this.battleStartAt = Date.now();
         this.active = true;
         this.emitSt(true);
@@ -125,6 +145,7 @@ export class BotSocket extends EventTarget implements GameTransport {
     if (this.closed) return;
     this.closed = true;
     this.active = false;
+    this.clearStructures();
     this.cancelTick?.();
     this.dispatchEvent(new Event("close"));
   }
@@ -185,14 +206,26 @@ export class BotSocket extends EventTarget implements GameTransport {
     }
     this.cooldownUntil[n] = Date.now() + SKILL_DELAY;
     this.skillcount[n]++;
+    const extra = { cost: extraCost, count: this.skillcount[n], y: this.y };
     this.emit({
-      skillBegin: {
-        target: n,
-        on: Date.now() + 100,
-        extra: { cost: extraCost, count: this.skillcount[n], y: this.y },
-      },
+      skillBegin: { target: n, on: Date.now() + 100, extra },
       set: { cost: this.cost },
     });
+    // 弾が生成される時刻に、構造物設置などのeffectと
+    // 構造物のonparentskillをbot側で実行する
+    const skill = this.skills[n];
+    setTimeout(() => {
+      if (this.closed || !this.active) return;
+      this.runSkillEffects(skill, extra);
+      for (const st of this.structures) {
+        if (st?.alive && st.define.onparentskill) {
+          st.define.onparentskill.call(
+            this.structThis(st) as any,
+            { define: skill } as any,
+          );
+        }
+      }
+    }, 100);
   }
 
   private tick() {
@@ -204,6 +237,7 @@ export class BotSocket extends EventTarget implements GameTransport {
     }
 
     if (this.checkHitByPlayer()) return;
+    this.checkStructHits();
     this.checkBoxHits();
     this.collectP();
 
@@ -323,15 +357,17 @@ export class BotSocket extends EventTarget implements GameTransport {
     target: { mode: string; boxPredX?: number },
   ) {
     const alignedPlayer = Math.abs(this.screenX - this.game.me.st.position);
-    // 技3: 速い直進弾。合ったときに撃つ
-    if (this.canFire(2) && alignedPlayer < 35) return this.fire(2);
-    // 技2: 相手方向へ。Pが揃うまでは箱攻撃にコストを回す
-    if (
-      this.canFire(1) && alignedPlayer < 70 &&
-      this.p >= this.skills[1].p + this.skills[2].p
-    ) {
-      return this.fire(1);
+    if (this.p >= this.skills[1].p + this.skills[2].p) {
+      // Pが揃ったら技3のコストが貯まるまで待ち、合ったときに打つ
+      const costReady = this.skills[2].X
+        ? this.cost >= 1000
+        : this.canFire(2);
+      if (costReady && this.canFire(2) && alignedPlayer < 35) {
+        this.fire(2);
+      }
+      return;
     }
+    // 技2はPが揃うまで撃たない (箱攻撃にコストを回す)
     // 技1: 箱の迎撃点に合ったら撃つ。箱が無ければ相手へ
     if (this.canFire(0)) {
       if (
@@ -398,6 +434,234 @@ export class BotSocket extends EventTarget implements GameTransport {
         });
         if (!p.removed) p.remove();
         this.emitSt(true);
+      }
+    }
+  }
+
+
+  // ---- 構造物シミュレーション ----
+  // 人間相手なら所有者クライアントがやる設置・定期発射・被弾判定をbotが行い、
+  // struct / skillstruct / rmstruct イベントとして送る。
+
+  private clearStructures() {
+    for (const st of this.structures) {
+      if (!st) continue;
+      st.alive = false;
+      st.cancelInterval?.();
+      if (st.chien0Timer) clearTimeout(st.chien0Timer);
+    }
+    this.structures = [];
+  }
+
+  // effectコールバック用の偽game。setStructだけbotの設置に繋ぎ、
+  // それ以外 (きえる/ウインク/へんしん等) は偽star上で無害に実行させる。
+  // プレイヤー画面側のeffect (isme=false) が本物の表示・反転を担う。
+  private fakeGame() {
+    const bot = this;
+    const fakeStar = () => ({
+      star: { alpha: 1 },
+      mesmerized: false,
+      skill_select: [...bot.skillSelect],
+      skill: bot.skills,
+      skill_gage: [{ innerText: "" }, { innerText: "" }, { innerText: "" }],
+      skill_gage_cost: [
+        { innerText: "", innerHTML: "" },
+        { innerText: "", innerHTML: "" },
+        { innerText: "", innerHTML: "" },
+      ],
+      st: {
+        position: bot.position,
+        y: bot.y,
+        d: bot.d,
+        speed: bot.speed,
+        p: bot.p,
+        cost_speed: COST_SPEED,
+        canShot: [1, 1, 1],
+      },
+      cost: bot.cost,
+      structures: [],
+      custom: [],
+      i: bot.chara,
+    });
+    const me = fakeStar();
+    return {
+      me,
+      enemy: fakeStar(),
+      get start() {
+        return bot.game.start;
+      },
+      get delete_box() {
+        return bot.game.delete_box;
+      },
+      setStruct: (
+        _star: unknown,
+        type: number,
+        x?: number,
+        extra?: Record<string, number>,
+      ) => bot.createStruct(type, x, extra),
+      gs: { set: () => {}, send: () => {} },
+    };
+  }
+
+  // スキルのeffect弾 (構造物設置など) をbot側で実行する。
+  // 通常の弾のmovefuncは純粋な座標計算なので t=0 で呼んでも無害。
+  private runSkillEffects(
+    skill: SkillDef,
+    extra: Record<string, number>,
+  ) {
+    const game = this.fakeGame();
+    for (const shotDef of skill.shots) {
+      setTimeout(() => {
+        if (this.closed || !this.active) return;
+        const fakeShot = {
+          isme: true,
+          star: game.me,
+          enemy: game.enemy,
+          bx: this.position,
+          by: this.y - 50,
+          t: 0,
+          parent: { game, extra, define: skill },
+        };
+        try {
+          shotDef.func.call(fakeShot as any, 0, extra as any);
+        } catch (_e) { /* effectでない弾の計算エラーは無視 */ }
+        // へんしん等でskill_selectが変わったらbotの技として採用する
+        const selected = game.me.skill_select as number[];
+        if (selected.some((id, i) => id !== this.skillSelect[i])) {
+          this.skillSelect = selected as [number, number, number];
+          this.skills = this.skillSelect.map((id) => skillById(id));
+          this.emit({ set: { skill_select: this.skillSelect } as any });
+        }
+      }, shotDef.delay || 0);
+    }
+  }
+
+  private createStruct(
+    type: number,
+    x?: number,
+    extra?: Record<string, number>,
+  ) {
+    if (this.closed || !this.active || this.game.start === 2) return;
+    const id = this.structures.length;
+    const struct: BotStruct = {
+      id,
+      type,
+      define: structs[type],
+      x: x ?? this.position,
+      extra,
+      alive: true,
+      skillcount: 0,
+    };
+    this.structures[id] = struct;
+    const on = Date.now() + 200;
+    this.emit({ struct: { type, x: struct.x, id, on, extra } });
+    // プレイヤー画面に出現する時刻から定期発射を始める
+    setTimeout(() => {
+      if (!struct.alive || !struct.define.interval) return;
+      let t = 0;
+      const handler = struct.define.interval.handler;
+      if (struct.define.chien0) {
+        struct.chien0Timer = setTimeout(() => {
+          if (struct.alive) handler.call(this.structThis(struct) as any, t++);
+        }, 500);
+      }
+      struct.cancelInterval = every(struct.define.interval.ms, () => {
+        handler.call(this.structThis(struct) as any, t);
+        t++;
+      });
+    }, 200);
+  }
+
+  // 構造物定義のハンドラ (interval/onhit/onparentskill) 用のthis
+  private structThis(struct: BotStruct) {
+    const bot = this;
+    return {
+      define: struct.define,
+      id: struct.id,
+      get x() {
+        return struct.x;
+      },
+      set x(v: number) {
+        struct.x = v;
+      },
+      get y() {
+        return bot.y - 70;
+      },
+      extra: struct.extra,
+      isme: true,
+      get alive() {
+        return struct.alive;
+      },
+      get skillcount() {
+        return struct.skillcount;
+      },
+      game: bot.fakeGame(),
+      skill: (skillid: number, extra?: Record<string, number>) =>
+        bot.structSkill(struct, skillid, extra),
+      remove: () => bot.removeStruct(struct),
+    };
+  }
+
+  private structSkill(
+    struct: BotStruct,
+    skillid: number,
+    extra?: Record<string, number>,
+  ) {
+    if (!struct.alive || this.closed || !this.active) return;
+    struct.skillcount++;
+    const fullExtra = {
+      ...extra,
+      count: struct.skillcount,
+      y: this.y,
+    };
+    this.emit({
+      skillstruct: {
+        id: struct.id,
+        skillid,
+        on: Date.now() + 100,
+        extra: fullExtra,
+      },
+    });
+    // コピーした技が構造物スキルなら、そのeffectもbot側で実行する
+    setTimeout(() => {
+      if (this.closed || !this.active) return;
+      this.runSkillEffects(skillById(skillid), fullExtra);
+    }, 100);
+  }
+
+  private removeStruct(struct: BotStruct) {
+    if (!struct.alive) return;
+    struct.alive = false;
+    struct.cancelInterval?.();
+    if (struct.chien0Timer) clearTimeout(struct.chien0Timer);
+    this.emit({ rmstruct: { id: struct.id } });
+  }
+
+  // プレイヤーの弾がbotの構造物に当たった判定 (所有者側の判定)
+  private checkStructHits() {
+    if (!this.structures.some((st) => st?.alive)) return;
+    for (const skill of Object.values(this.game.me.skills)) {
+      for (const shot of skill.shots) {
+        if (!shot || shot.removed || shot.t === 0) continue;
+        if (this.structHitShots.has(shot)) continue;
+        // 画面座標 -> botフレーム
+        const bx = 700 - shot.x;
+        const by = 1000 - shot.y;
+        for (const struct of this.structures) {
+          if (!struct?.alive) continue;
+          if (
+            Math.abs(bx - struct.x) < 24 &&
+            Math.abs(by - (this.y - 70)) < 24
+          ) {
+            this.structHitShots.add(shot);
+            struct.define.onhit?.call(
+              this.structThis(struct) as any,
+              shot as any,
+            );
+            this.removeStruct(struct);
+            break;
+          }
+        }
       }
     }
   }

@@ -686,7 +686,13 @@ export class Game {
     };
     if (bot || mode === "bot") {
       // クライアント内のbotをGameSocketに入れる
-      connect(new BotSocket(this), Math.floor(Math.random() * 5));
+      const botChara = new URLSearchParams(location.search).get("botchara");
+      connect(
+        new BotSocket(this, {
+          chara: botChara === null ? undefined : Number(botChara),
+        }),
+        Math.floor(Math.random() * 5),
+      );
     } else createGameSocket(
       `${wsBase || `${location.protocol.replace("http", "ws")}${location.host}/ws`}?${code}`,
       mode,

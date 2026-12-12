@@ -9412,15 +9412,15 @@ class Box {
     _id;
     child_P;
     i;
-    constructor(v, d, y, game){
-        this.v = v;
+    constructor(v1, d, y, game){
+        this.v = v1;
         this.d = d;
         this.y = y;
         this.game = game;
         this.i = 0;
-        const texture = pbox[v - 1];
+        const texture = pbox[v1 - 1];
         texture.baseTexture.scaleMode = PIXI.SCALE_MODES.NEAREST;
-        this.v = v;
+        this.v = v1;
         this.allive = true;
         const star = new PIXI.Sprite(texture);
         this.star = star;
@@ -9440,7 +9440,7 @@ class Box {
             star.height = parse(80 * boxsize);
             star.x = parse(this.x);
             star.y = parse(this.y);
-            this.x += d * box_speeds[v - 1];
+            this.x += d * box_speeds[v1 - 1];
             if (this.x > 800 || this.x < -100 || this.y < -100 || this.y > 1200) {
                 this.remove();
             }
@@ -9449,8 +9449,8 @@ class Box {
     ishit(x, y, r) {
         return (x <= this.x && x > this.x - r || x > this.x && x < this.x + r) && (y < this.y && y > this.y - r || y > this.y && y < this.y + r);
     }
-    hit(star, v = this.v, dropP = false, on) {
-        this.v = v;
+    hit(star, v1 = this.v, dropP = false, on) {
+        this.v = v1;
         if (star == this.game.me) {
             this.game.on_box.forEach((e, i)=>{
                 if (e == this) {
@@ -9691,739 +9691,6 @@ class GameSocket {
         }
         if (e.emoji) {
             this.game.emojiBegin(this.game.enemy, e.emoji);
-        }
-    }
-}
-const COST_SPEED = 0.5;
-const SKILL_DELAY = 400;
-class BotSocket extends EventTarget {
-    game;
-    isOfferer;
-    position;
-    y;
-    d;
-    speed;
-    p;
-    cost;
-    active;
-    dead;
-    chara;
-    skillSelect;
-    botName;
-    skills;
-    skillcount;
-    cooldownUntil;
-    battleStartAt;
-    closed;
-    cancelTick;
-    lastStAt;
-    lastSt;
-    handledShots;
-    shotPrev;
-    lockedBox;
-    drillHits;
-    constructor(game, options = {}){
-        super();
-        this.game = game;
-        this.isOfferer = true;
-        this.position = 350;
-        this.y = 860;
-        this.d = 0;
-        this.speed = 7;
-        this.p = 0;
-        this.cost = 0;
-        this.active = false;
-        this.dead = false;
-        this.skillcount = [
-            0,
-            0,
-            0
-        ];
-        this.cooldownUntil = [
-            0,
-            0,
-            0
-        ];
-        this.battleStartAt = 0;
-        this.closed = false;
-        this.lastStAt = 0;
-        this.lastSt = "";
-        this.handledShots = new WeakSet();
-        this.shotPrev = new WeakMap();
-        this.drillHits = new WeakMap();
-        this.chara = options.chara ?? Math.floor(Math.random() * chara_list.length);
-        const def = chara_list[this.chara];
-        this.skillSelect = options.skillSelect ?? [
-            def.skill1[0] ?? chara_list[0].skill1[0],
-            def.skill2[0] ?? chara_list[0].skill2[0],
-            def.skill3[0] ?? chara_list[0].skill3[0]
-        ];
-        this.botName = options.name ?? "BOT";
-        this.skills = this.skillSelect.map((id)=>skillById(id));
-        queueMicrotask(()=>{
-            this.emit({
-                name: this.botName
-            });
-            this.emit({
-                set: {
-                    i: this.chara,
-                    custom: [],
-                    skill_select: this.skillSelect,
-                    cost: 0
-                }
-            });
-            this.emitSt(true);
-        });
-        this.cancelTick = every(25, ()=>this.tick());
-    }
-    toPeerTime(t) {
-        return t;
-    }
-    send(data) {
-        if (data.lose) {
-            this.active = false;
-            return;
-        }
-        if (data.start) {
-            const begin = data.start + 1000;
-            setTimeout(()=>{
-                if (this.closed) return;
-                this.position = 350;
-                this.y = 860;
-                this.d = 0;
-                this.speed = 7;
-                this.p = 0;
-                this.cost = 0;
-                this.skillcount = [
-                    0,
-                    0,
-                    0
-                ];
-                this.cooldownUntil = [
-                    0,
-                    0,
-                    0
-                ];
-                this.dead = false;
-                this.battleStartAt = Date.now();
-                this.active = true;
-                this.emitSt(true);
-            }, Math.max(0, begin - Date.now()));
-        }
-    }
-    close() {
-        if (this.closed) return;
-        this.closed = true;
-        this.active = false;
-        this.cancelTick?.();
-        this.dispatchEvent(new Event("close"));
-    }
-    emit(event) {
-        if (this.closed) return;
-        this.dispatchEvent(new MessageEvent("message", {
-            data: {
-                ...event,
-                on: Date.now()
-            }
-        }));
-    }
-    emitSt(force = false) {
-        const st = {
-            position: Math.round(this.position),
-            y: Math.round(this.y),
-            d: this.d,
-            speed: this.speed,
-            p: this.p,
-            cost_speed: 0.5,
-            canShot: this.cooldownUntil.map((t)=>Date.now() >= t ? 1 : 0)
-        };
-        const key = JSON.stringify(st);
-        if (!force && key === this.lastSt) return;
-        if (!force && Date.now() - this.lastStAt < 100) return;
-        this.lastSt = key;
-        this.lastStAt = Date.now();
-        this.emit({
-            st
-        });
-    }
-    get screenX() {
-        return 700 - this.position;
-    }
-    get screenY() {
-        return 1000 - this.y;
-    }
-    canFire(n) {
-        if (Date.now() < this.cooldownUntil[n]) return false;
-        if (this.skills[n].X) {
-            if (this.cost < 100) return false;
-        } else if (this.cost < this.skills[n].cost * 100) return false;
-        if (n === 1 && this.p < this.skills[1].p) return false;
-        if (n === 2 && this.p < this.skills[1].p + this.skills[2].p) return false;
-        return true;
-    }
-    fire(n) {
-        let extraCost = 0;
-        if (this.skills[n].X) {
-            extraCost = Math.floor(this.cost / 100);
-            this.cost -= extraCost * 100;
-        } else {
-            this.cost -= this.skills[n].cost * 100;
-        }
-        this.cooldownUntil[n] = Date.now() + SKILL_DELAY;
-        this.skillcount[n]++;
-        this.emit({
-            skillBegin: {
-                target: n,
-                on: Date.now() + 100,
-                extra: {
-                    cost: extraCost,
-                    count: this.skillcount[n],
-                    y: this.y
-                }
-            },
-            set: {
-                cost: this.cost
-            }
-        });
-    }
-    tick() {
-        if (!this.active || this.dead || this.game.start !== 1) return;
-        this.cost = Math.min(1000, this.cost + COST_SPEED * 2.5);
-        if (Date.now() - this.battleStartAt > 60000 && this.y > 550) {
-            this.y = Math.max(550, this.y - 0.05);
-        }
-        if (this.checkHitByPlayer()) return;
-        this.checkBoxHits();
-        this.collectP();
-        const target = this.decideTarget();
-        const dx = target.position - this.position;
-        this.d = Math.abs(dx) < 6 ? 0 : Math.sign(dx);
-        this.decideFire(target);
-        const next = this.position + this.d * this.speed / 10 * 2.5;
-        if (next > 50 && next < 650) this.position = next;
-        this.emitSt();
-    }
-    decideTarget() {
-        const game = this.game;
-        const dodge = this.dodgeTarget();
-        if (dodge !== undefined) return {
-            mode: "dodge",
-            position: dodge
-        };
-        let bestP;
-        for (const p of game.on_p){
-            if (p.d !== -1 || p.removed) continue;
-            if (p.y < this.screenY - 40) continue;
-            const position = 700 - p.x;
-            const timeBot = Math.abs(position - this.position) / (this.speed * 10) * 1000;
-            const timeP = (p.y - this.screenY) / (1.6 / 25);
-            if (timeBot > timeP + 500) continue;
-            if (!bestP || timeBot < bestP.time) bestP = {
-                position,
-                time: timeBot
-            };
-        }
-        if (bestP) return {
-            mode: "p",
-            position: bestP.position
-        };
-        const needP = this.p < this.skills[1].p + this.skills[2].p;
-        if (needP) {
-            const box = this.pickBox();
-            if (box) return {
-                mode: "box",
-                ...box
-            };
-        }
-        const me = game.me.st;
-        return {
-            mode: "player",
-            position: 700 - (me.position + me.d * 30)
-        };
-    }
-    dodgeTarget() {
-        const now = Date.now();
-        let threat;
-        for (const skill of Object.values(this.game.me.skills)){
-            for (const shot of skill.shots){
-                if (!shot || shot.removed || shot.t === 0) continue;
-                const prev = this.shotPrev.get(shot);
-                this.shotPrev.set(shot, {
-                    x: shot.x,
-                    y: shot.y,
-                    t: now
-                });
-                if (!prev || now === prev.t) continue;
-                const vx = (shot.x - prev.x) / (now - prev.t);
-                const vy = (shot.y - prev.y) / (now - prev.t);
-                if (vy >= -0.01) continue;
-                const time = (this.screenY - shot.y) / vy;
-                if (time < 0 || time > 1200) continue;
-                const predX = shot.x + vx * time;
-                if (Math.abs(predX - this.screenX) > 55 * 1.5) continue;
-                if (!threat || time < threat.time) threat = {
-                    predX,
-                    time
-                };
-            }
-        }
-        if (!threat) return undefined;
-        const away = threat.predX > this.screenX ? 170 * 1.5 : -170 * 1.5;
-        let position = this.position + away;
-        if (position < 60 || position > 640) position = this.position - away;
-        return Math.max(60, Math.min(640, position));
-    }
-    boxAim(box) {
-        const travelTicks = Math.max(0, (box.y - this.screenY) / 6.8) + 20;
-        const boxPredX = box.x + box.d * box_speeds[box.v - 1] * travelTicks;
-        if (boxPredX < 40 || boxPredX > 660) return undefined;
-        return {
-            position: 700 - boxPredX,
-            boxPredX
-        };
-    }
-    pickBox() {
-        const locked = this.lockedBox;
-        if (locked?.allive && locked.x >= -60 && locked.x <= 760) {
-            const aim = this.boxAim(locked);
-            if (aim) return aim;
-        }
-        this.lockedBox = undefined;
-        let best;
-        for (const box of this.game.on_box){
-            if (!box.allive || box.x < -60 || box.x > 760) continue;
-            const aim = this.boxAim(box);
-            if (!aim) continue;
-            const score = Math.abs(aim.position - this.position) + (box.v - 1) * 60;
-            if (!best || score < best.score) best = {
-                ...aim,
-                score,
-                box
-            };
-        }
-        if (best) this.lockedBox = best.box;
-        return best;
-    }
-    decideFire(target) {
-        const alignedPlayer = Math.abs(this.screenX - this.game.me.st.position);
-        if (this.canFire(2) && alignedPlayer < 35) return this.fire(2);
-        if (this.canFire(1) && alignedPlayer < 70 && this.p >= this.skills[1].p + this.skills[2].p) {
-            return this.fire(1);
-        }
-        if (this.canFire(0)) {
-            if (target.mode === "box" && target.boxPredX !== undefined && Math.abs(this.screenX - target.boxPredX) < 24) {
-                return this.fire(0);
-            }
-            if (target.mode !== "box" && alignedPlayer < 24 && this.cost >= 400) {
-                return this.fire(0);
-            }
-        }
-    }
-    checkBoxHits() {
-        const game = this.game;
-        for (const skill of Object.values(game.enemy.skills)){
-            for (const shot of skill.shots){
-                if (!shot || shot.removed || shot.t === 0) continue;
-                if (this.handledShots.has(shot)) continue;
-                const drill = skill.define.shots[shot.index]?.drill;
-                for (const box of game.on_box){
-                    if (!box.allive) continue;
-                    if (!box.ishit(shot.x, shot.y, 50)) continue;
-                    if (drill) {
-                        let hits = this.drillHits.get(shot);
-                        if (!hits) this.drillHits.set(shot, hits = new Map());
-                        if (Date.now() - (hits.get(box) ?? 0) < 1000) continue;
-                        hits.set(box, Date.now());
-                    }
-                    this.emit({
-                        boxHit: {
-                            type: 0,
-                            value: box.v,
-                            id: game.on_box.indexOf(box)
-                        }
-                    });
-                    if (!drill) {
-                        this.handledShots.add(shot);
-                        this.emit({
-                            shotDel: {
-                                skillId: skill.id,
-                                index: shot.index
-                            }
-                        });
-                        break;
-                    }
-                }
-            }
-        }
-    }
-    collectP() {
-        for (const p of this.game.on_p){
-            if (p.d !== -1 || p.removed) continue;
-            if (Math.abs(p.x - this.screenX) < 46 && Math.abs(p.y - this.screenY) < 46) {
-                this.p++;
-                this.speed += 0.3;
-                this.emit({
-                    boxHit: {
-                        type: 1,
-                        id: this.game.on_box.indexOf(p.parent)
-                    }
-                });
-                if (!p.removed) p.remove();
-                this.emitSt(true);
-            }
-        }
-    }
-    checkHitByPlayer() {
-        for (const skill of Object.values(this.game.me.skills)){
-            for (const shot of skill.shots){
-                if (!shot || shot.removed || shot.t === 0) continue;
-                if (Math.abs(shot.x - this.screenX) < 36 && Math.abs(shot.y - this.screenY) < 36) {
-                    this.dead = true;
-                    this.active = false;
-                    this.emit({
-                        lose: true,
-                        finishSkill: skill.define.name
-                    });
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-}
-class Skill {
-    define;
-    game;
-    extra;
-    id;
-    shots;
-    constructor(star, color, define, on, game, extra = {}, at){
-        this.define = define;
-        this.game = game;
-        this.extra = extra;
-        this.id = on;
-        this.shots = Array(define.shots.length);
-        define.shots.forEach((e, i)=>{
-            setTimeout(()=>{
-                const a = new Shot(e, star, color, i, this, at);
-                this.shots[i] = a;
-            }, e.delay);
-        });
-    }
-    remove() {
-        this.shots.forEach((e)=>{
-            e.remove();
-        });
-    }
-}
-class Shot {
-    index;
-    parent;
-    isme;
-    enemy;
-    movefunc;
-    color;
-    bx;
-    by;
-    graphics;
-    t;
-    undrils;
-    star;
-    _id;
-    x;
-    y;
-    removed;
-    data;
-    sprite;
-    constructor(def, star, color, index, parent, at){
-        this.index = index;
-        this.parent = parent;
-        this.isme = false;
-        this.x = 0;
-        this.y = 0;
-        this.removed = false;
-        console.log(def, this);
-        if (star == parent.game.me) {
-            this.isme = true;
-            this.enemy = parent.game.enemy;
-        } else {
-            this.enemy = parent.game.me;
-        }
-        this.movefunc = def.func.bind(this);
-        this.color = color;
-        if (at) {
-            this.bx = at[0];
-            this.by = at[1] - 10;
-        } else {
-            this.bx = star.st.position;
-            this.by = star.st.y - 50;
-        }
-        if (!def.texture) {
-            this.graphics = new PIXI.Graphics();
-        } else {
-            this.sprite = new PIXI.Sprite(textureSet[def.texture]);
-            this.sprite.x = parse(this.x);
-            this.sprite.y = parse(this.y);
-            app.stage.addChild(this.sprite);
-            this.sprite.anchor.set(0.5);
-            this.sprite.width = parse(50);
-            this.sprite.height = parse(50);
-            if (this.isme) {
-                this.sprite.rotation = Math.PI;
-            }
-        }
-        this.t = 0;
-        this.undrils = [];
-        this.star = star;
-        this._id = every(25, ()=>{
-            if (parent.game.delete_box) {
-                return this.remove();
-            }
-            let x, y = 0;
-            let mx, my, s;
-            try {
-                [mx, my, s] = this.movefunc(this.t, this.parent.extra);
-            } catch (e) {
-                console.error("movefunc error, shot removed", e);
-                return this.remove();
-            }
-            if (![
-                mx,
-                my,
-                s
-            ].every(Number.isFinite) || this.t > 4000) {
-                return this.remove();
-            }
-            if (!this.isme) {
-                x = 700 - (this.bx - mx);
-                y = 1000 - (this.by - my);
-            } else {
-                x = this.bx - mx;
-                y = this.by - my;
-            }
-            if (this.enemy.ishit(x, y, 15 + s * 7 / 2)) this.enemy.hit(1, this);
-            if (star.ishit(x, y, 25 + s * 7 / 2) && this.t > 10 && this.parent.define.catchable) {
-                star.hit(1, this);
-                this.remove();
-            }
-            if (!this.isme) {
-                for (const element of parent.game.me.structures){
-                    if (element && element.ishit(x, y, s * 7 / 2)) {
-                        console.log("hit", x, y, s * 7 / 2);
-                        element.onhit(this);
-                    }
-                }
-            }
-            if (this.isme) {
-                for(let i = 0; i < parent.game.on_box.length; i++){
-                    const e = parent.game.on_box[i];
-                    if (e.ishit(x, y, 20 * boxsize + s * 7 / 2)) {
-                        if (!def.drill) {
-                            e.hit(star);
-                            if (parent.game.start === 1) {
-                                parent.game.gs.shotDel({
-                                    skillId: parent.id,
-                                    index
-                                });
-                            }
-                            return this.remove();
-                        } else if (!this.undrils.includes(e)) {
-                            e.hit(star);
-                            const n = this.undrils.length;
-                            this.undrils[n] = e;
-                            setTimeout(()=>{
-                                delete this.undrils[n];
-                            }, 1000);
-                        }
-                    }
-                }
-            }
-            const r = s * 7 / 2;
-            if (x < 710 + r && x > -10 - r && y > -10 - r && y < 1010 + r) {
-                if (this.graphics) {
-                    this.graphics.clear();
-                    if (def.obake && this.by - my > 1200 - parent.game.me.st.y) {
-                        if (this.isme) {
-                            this.graphics.beginFill(this.color, this.t < 20 ? 1 - this.t / 40 : 0.5);
-                        } else {
-                            this.graphics.beginFill(this.color, this.t < 20 ? 1 - this.t / 20 : 0.01);
-                        }
-                    } else {
-                        this.graphics.beginFill(this.color);
-                    }
-                    if (def.drill) {
-                        this.graphics.drawRect(parse(x - s * 7 / 2 * Math.abs(Math.sin(this.t / 5))), parse(y - s * 7 / 2), parse(s * 7 * Math.abs(Math.sin(this.t / 5))), parse(s * 7));
-                    } else {
-                        this.graphics.drawRect(parse(x - s * 7 / 2), parse(y - s * 7 / 2), parse(s * 7), parse(s * 7));
-                    }
-                    this.graphics.endFill();
-                    if (this.removed) {
-                        return;
-                    }
-                    app.stage.addChild(this.graphics);
-                } else if (this.sprite) {
-                    this.sprite.visible = true;
-                    this.sprite.width = parse(s * 7);
-                    this.sprite.height = parse(s * 7);
-                    this.sprite.x = parse(x);
-                    this.sprite.y = parse(y);
-                }
-            } else {
-                this.graphics?.clear();
-                if (this.sprite) this.sprite.visible = false;
-            }
-            if (x > 1400 || x < -700 || y < -1000 || y > 2000) {
-                this.remove();
-            }
-            this.x = x;
-            this.y = y;
-            this.t += shot_speed;
-        });
-    }
-    remove() {
-        this._id();
-        if (this.graphics) {
-            app.stage.removeChild(this.graphics);
-        }
-        if (this.sprite) {
-            app.stage.removeChild(this.sprite);
-        }
-        this.removed = true;
-    }
-}
-class Structure {
-    define;
-    id;
-    parent;
-    enemy;
-    game;
-    x;
-    extra;
-    sprite;
-    _render;
-    _interval;
-    _chien0;
-    isme;
-    skillcount;
-    alive;
-    y;
-    constructor(define, id, parent, enemy, game, x, extra){
-        this.define = define;
-        this.id = id;
-        this.parent = parent;
-        this.enemy = enemy;
-        this.game = game;
-        this.x = x;
-        this.extra = extra;
-        this.skillcount = 0;
-        this.alive = true;
-        this.y = 0;
-        console.log("Structure", ...arguments);
-        textureSet[define.texture].baseTexture.scaleMode = PIXI.SCALE_MODES.NEAREST;
-        this.sprite = new PIXI.Sprite(textureSet[define.texture]);
-        app.stage.addChild(this.sprite);
-        this.isme = game.me === parent;
-        if (this.isme) {
-            this.sprite.tint = RGB_ME;
-        } else {
-            this.sprite.tint = RGB_ENEMY;
-            this.sprite.rotation = Math.PI;
-        }
-        this.y = this.parent.st.y - 70;
-        this.sprite.x = parse(this.isme ? this.x : 700 - this.x);
-        this.sprite.y = parse(this.isme ? this.y : 1000 - this.y);
-        this.sprite.width = parse(40);
-        this.sprite.height = parse(40);
-        this.sprite.anchor.set(0.5);
-        this._render = every(100, ()=>{
-            if (game.delete_box) {
-                this.remove();
-            }
-            this.y = this.parent.st.y - 70;
-            this.sprite.x = parse(this.isme ? this.x : 700 - this.x);
-            this.sprite.y = parse(this.isme ? this.y : 1000 - this.y);
-            this.sprite.width = parse(40);
-            this.sprite.height = parse(40);
-        });
-        if (define.interval) {
-            let t = 0;
-            if (define.chien0) {
-                this._chien0 = setTimeout(()=>{
-                    if (this.alive) define.interval.handler.call(this, t++);
-                }, 500);
-            }
-            this._interval = every(define.interval.ms, ()=>{
-                define.interval.handler.call(this, t);
-                t++;
-            });
-        }
-    }
-    skill(s, extra) {
-        if (!this.alive) return;
-        this.game.structSkillBegin(this, s, undefined, extra);
-    }
-    onhit(by) {
-        if (!this.alive) {
-            return;
-        }
-        if (this.define.onhit) {
-            this.define.onhit.call(this, by);
-        }
-        by.enemy === this.game.me && this.remove();
-    }
-    onParentSkill(skill) {
-        if (!this.alive) {
-            return;
-        }
-        if (this.define.onparentskill) {
-            this.define.onparentskill.call(this, skill);
-        }
-    }
-    ishit(x, y, r) {
-        r += 12;
-        return (x <= this.x && x > this.x - r || x > this.x && x < this.x + r) && (y < this.y && y > this.y - r || y > this.y && y < this.y + r);
-    }
-    remove() {
-        if (!this.alive) return;
-        if (this._chien0) clearTimeout(this._chien0);
-        this._render();
-        if (this._interval) {
-            this._interval();
-        }
-        let y = this.isme ? this.y : 1000 - this.y;
-        let x = this.isme ? this.x : 700 - this.x;
-        this.alive = false;
-        if (!this.define.bomb) {
-            this.sprite.rotation = Math.PI / 2;
-            this._render = every(50, ()=>{
-                y += this.isme ? 15 : -15;
-                this.sprite.x = parse(x);
-                this.sprite.y = parse(y);
-                this.sprite.width = parse(40);
-                this.sprite.height = parse(40);
-                if (y < -50 || y > 1050) {
-                    this._render();
-                    app.stage.removeChild(this.sprite);
-                    this.sprite.destroy();
-                }
-            });
-        } else {
-            this.sprite.x = parse(x);
-            this.sprite.y = parse(y);
-            this.sprite.width = parse(70);
-            this.sprite.height = parse(70);
-            this.sprite.tint = 0xFFFFFF;
-            setTimeout(()=>{
-                app.stage.removeChild(this.sprite);
-                this.sprite.destroy();
-            }, 250);
-        }
-        if (this.isme && this.game.start === 1) {
-            this.game.gs.send({
-                rmstruct: {
-                    id: this.id
-                }
-            });
         }
     }
 }
@@ -10887,6 +10154,994 @@ const structs = [
         }
     }
 ];
+const COST_SPEED = 0.5;
+const SKILL_DELAY = 400;
+class BotSocket extends EventTarget {
+    game;
+    isOfferer;
+    position;
+    y;
+    d;
+    speed;
+    p;
+    cost;
+    active;
+    dead;
+    chara;
+    skillSelect;
+    botName;
+    skills;
+    skillcount;
+    cooldownUntil;
+    battleStartAt;
+    closed;
+    cancelTick;
+    lastStAt;
+    lastSt;
+    handledShots;
+    shotPrev;
+    lockedBox;
+    drillHits;
+    structures;
+    structHitShots;
+    constructor(game, options = {}){
+        super();
+        this.game = game;
+        this.isOfferer = true;
+        this.position = 350;
+        this.y = 860;
+        this.d = 0;
+        this.speed = 7;
+        this.p = 0;
+        this.cost = 0;
+        this.active = false;
+        this.dead = false;
+        this.skillcount = [
+            0,
+            0,
+            0
+        ];
+        this.cooldownUntil = [
+            0,
+            0,
+            0
+        ];
+        this.battleStartAt = 0;
+        this.closed = false;
+        this.lastStAt = 0;
+        this.lastSt = "";
+        this.handledShots = new WeakSet();
+        this.shotPrev = new WeakMap();
+        this.drillHits = new WeakMap();
+        this.structures = [];
+        this.structHitShots = new WeakSet();
+        this.chara = options.chara ?? Math.floor(Math.random() * chara_list.length);
+        const def = chara_list[this.chara];
+        this.skillSelect = options.skillSelect ?? [
+            def.skill1[0] ?? chara_list[0].skill1[0],
+            def.skill2[0] ?? chara_list[0].skill2[0],
+            def.skill3[0] ?? chara_list[0].skill3[0]
+        ];
+        this.botName = options.name ?? "BOT";
+        this.skills = this.skillSelect.map((id)=>skillById(id));
+        queueMicrotask(()=>{
+            this.emit({
+                name: this.botName
+            });
+            this.emit({
+                set: {
+                    i: this.chara,
+                    custom: [],
+                    skill_select: this.skillSelect,
+                    cost: 0
+                }
+            });
+            this.emitSt(true);
+        });
+        this.cancelTick = every(25, ()=>this.tick());
+    }
+    toPeerTime(t) {
+        return t;
+    }
+    send(data) {
+        if (data.lose) {
+            this.active = false;
+            this.clearStructures();
+            return;
+        }
+        if (data.start) {
+            const begin = data.start + 1000;
+            setTimeout(()=>{
+                if (this.closed) return;
+                this.position = 350;
+                this.y = 860;
+                this.d = 0;
+                this.speed = 7;
+                this.p = 0;
+                this.cost = 0;
+                this.skillcount = [
+                    0,
+                    0,
+                    0
+                ];
+                this.cooldownUntil = [
+                    0,
+                    0,
+                    0
+                ];
+                this.dead = false;
+                this.clearStructures();
+                this.battleStartAt = Date.now();
+                this.active = true;
+                this.emitSt(true);
+            }, Math.max(0, begin - Date.now()));
+        }
+    }
+    close() {
+        if (this.closed) return;
+        this.closed = true;
+        this.active = false;
+        this.clearStructures();
+        this.cancelTick?.();
+        this.dispatchEvent(new Event("close"));
+    }
+    emit(event) {
+        if (this.closed) return;
+        this.dispatchEvent(new MessageEvent("message", {
+            data: {
+                ...event,
+                on: Date.now()
+            }
+        }));
+    }
+    emitSt(force = false) {
+        const st = {
+            position: Math.round(this.position),
+            y: Math.round(this.y),
+            d: this.d,
+            speed: this.speed,
+            p: this.p,
+            cost_speed: 0.5,
+            canShot: this.cooldownUntil.map((t)=>Date.now() >= t ? 1 : 0)
+        };
+        const key = JSON.stringify(st);
+        if (!force && key === this.lastSt) return;
+        if (!force && Date.now() - this.lastStAt < 100) return;
+        this.lastSt = key;
+        this.lastStAt = Date.now();
+        this.emit({
+            st
+        });
+    }
+    get screenX() {
+        return 700 - this.position;
+    }
+    get screenY() {
+        return 1000 - this.y;
+    }
+    canFire(n) {
+        if (Date.now() < this.cooldownUntil[n]) return false;
+        if (this.skills[n].X) {
+            if (this.cost < 100) return false;
+        } else if (this.cost < this.skills[n].cost * 100) return false;
+        if (n === 1 && this.p < this.skills[1].p) return false;
+        if (n === 2 && this.p < this.skills[1].p + this.skills[2].p) return false;
+        return true;
+    }
+    fire(n) {
+        let extraCost = 0;
+        if (this.skills[n].X) {
+            extraCost = Math.floor(this.cost / 100);
+            this.cost -= extraCost * 100;
+        } else {
+            this.cost -= this.skills[n].cost * 100;
+        }
+        this.cooldownUntil[n] = Date.now() + SKILL_DELAY;
+        this.skillcount[n]++;
+        const extra = {
+            cost: extraCost,
+            count: this.skillcount[n],
+            y: this.y
+        };
+        this.emit({
+            skillBegin: {
+                target: n,
+                on: Date.now() + 100,
+                extra
+            },
+            set: {
+                cost: this.cost
+            }
+        });
+        const skill = this.skills[n];
+        setTimeout(()=>{
+            if (this.closed || !this.active) return;
+            this.runSkillEffects(skill, extra);
+            for (const st of this.structures){
+                if (st?.alive && st.define.onparentskill) {
+                    st.define.onparentskill.call(this.structThis(st), {
+                        define: skill
+                    });
+                }
+            }
+        }, 100);
+    }
+    tick() {
+        if (!this.active || this.dead || this.game.start !== 1) return;
+        this.cost = Math.min(1000, this.cost + COST_SPEED * 2.5);
+        if (Date.now() - this.battleStartAt > 60000 && this.y > 550) {
+            this.y = Math.max(550, this.y - 0.05);
+        }
+        if (this.checkHitByPlayer()) return;
+        this.checkStructHits();
+        this.checkBoxHits();
+        this.collectP();
+        const target = this.decideTarget();
+        const dx = target.position - this.position;
+        this.d = Math.abs(dx) < 6 ? 0 : Math.sign(dx);
+        this.decideFire(target);
+        const next = this.position + this.d * this.speed / 10 * 2.5;
+        if (next > 50 && next < 650) this.position = next;
+        this.emitSt();
+    }
+    decideTarget() {
+        const game = this.game;
+        const dodge = this.dodgeTarget();
+        if (dodge !== undefined) return {
+            mode: "dodge",
+            position: dodge
+        };
+        let bestP;
+        for (const p of game.on_p){
+            if (p.d !== -1 || p.removed) continue;
+            if (p.y < this.screenY - 40) continue;
+            const position = 700 - p.x;
+            const timeBot = Math.abs(position - this.position) / (this.speed * 10) * 1000;
+            const timeP = (p.y - this.screenY) / (1.6 / 25);
+            if (timeBot > timeP + 500) continue;
+            if (!bestP || timeBot < bestP.time) bestP = {
+                position,
+                time: timeBot
+            };
+        }
+        if (bestP) return {
+            mode: "p",
+            position: bestP.position
+        };
+        const needP = this.p < this.skills[1].p + this.skills[2].p;
+        if (needP) {
+            const box = this.pickBox();
+            if (box) return {
+                mode: "box",
+                ...box
+            };
+        }
+        const me = game.me.st;
+        return {
+            mode: "player",
+            position: 700 - (me.position + me.d * 30)
+        };
+    }
+    dodgeTarget() {
+        const now = Date.now();
+        let threat;
+        for (const skill of Object.values(this.game.me.skills)){
+            for (const shot of skill.shots){
+                if (!shot || shot.removed || shot.t === 0) continue;
+                const prev = this.shotPrev.get(shot);
+                this.shotPrev.set(shot, {
+                    x: shot.x,
+                    y: shot.y,
+                    t: now
+                });
+                if (!prev || now === prev.t) continue;
+                const vx = (shot.x - prev.x) / (now - prev.t);
+                const vy = (shot.y - prev.y) / (now - prev.t);
+                if (vy >= -0.01) continue;
+                const time = (this.screenY - shot.y) / vy;
+                if (time < 0 || time > 1200) continue;
+                const predX = shot.x + vx * time;
+                if (Math.abs(predX - this.screenX) > 55 * 1.5) continue;
+                if (!threat || time < threat.time) threat = {
+                    predX,
+                    time
+                };
+            }
+        }
+        if (!threat) return undefined;
+        const away = threat.predX > this.screenX ? 170 * 1.5 : -170 * 1.5;
+        let position = this.position + away;
+        if (position < 60 || position > 640) position = this.position - away;
+        return Math.max(60, Math.min(640, position));
+    }
+    boxAim(box) {
+        const travelTicks = Math.max(0, (box.y - this.screenY) / 6.8) + 20;
+        const boxPredX = box.x + box.d * box_speeds[box.v - 1] * travelTicks;
+        if (boxPredX < 40 || boxPredX > 660) return undefined;
+        return {
+            position: 700 - boxPredX,
+            boxPredX
+        };
+    }
+    pickBox() {
+        const locked = this.lockedBox;
+        if (locked?.allive && locked.x >= -60 && locked.x <= 760) {
+            const aim = this.boxAim(locked);
+            if (aim) return aim;
+        }
+        this.lockedBox = undefined;
+        let best;
+        for (const box of this.game.on_box){
+            if (!box.allive || box.x < -60 || box.x > 760) continue;
+            const aim = this.boxAim(box);
+            if (!aim) continue;
+            const score = Math.abs(aim.position - this.position) + (box.v - 1) * 60;
+            if (!best || score < best.score) best = {
+                ...aim,
+                score,
+                box
+            };
+        }
+        if (best) this.lockedBox = best.box;
+        return best;
+    }
+    decideFire(target) {
+        const alignedPlayer = Math.abs(this.screenX - this.game.me.st.position);
+        if (this.p >= this.skills[1].p + this.skills[2].p) {
+            const costReady = this.skills[2].X ? this.cost >= 1000 : this.canFire(2);
+            if (costReady && this.canFire(2) && alignedPlayer < 35) {
+                this.fire(2);
+            }
+            return;
+        }
+        if (this.canFire(0)) {
+            if (target.mode === "box" && target.boxPredX !== undefined && Math.abs(this.screenX - target.boxPredX) < 24) {
+                return this.fire(0);
+            }
+            if (target.mode !== "box" && alignedPlayer < 24 && this.cost >= 400) {
+                return this.fire(0);
+            }
+        }
+    }
+    checkBoxHits() {
+        const game = this.game;
+        for (const skill of Object.values(game.enemy.skills)){
+            for (const shot of skill.shots){
+                if (!shot || shot.removed || shot.t === 0) continue;
+                if (this.handledShots.has(shot)) continue;
+                const drill = skill.define.shots[shot.index]?.drill;
+                for (const box of game.on_box){
+                    if (!box.allive) continue;
+                    if (!box.ishit(shot.x, shot.y, 50)) continue;
+                    if (drill) {
+                        let hits = this.drillHits.get(shot);
+                        if (!hits) this.drillHits.set(shot, hits = new Map());
+                        if (Date.now() - (hits.get(box) ?? 0) < 1000) continue;
+                        hits.set(box, Date.now());
+                    }
+                    this.emit({
+                        boxHit: {
+                            type: 0,
+                            value: box.v,
+                            id: game.on_box.indexOf(box)
+                        }
+                    });
+                    if (!drill) {
+                        this.handledShots.add(shot);
+                        this.emit({
+                            shotDel: {
+                                skillId: skill.id,
+                                index: shot.index
+                            }
+                        });
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    collectP() {
+        for (const p of this.game.on_p){
+            if (p.d !== -1 || p.removed) continue;
+            if (Math.abs(p.x - this.screenX) < 46 && Math.abs(p.y - this.screenY) < 46) {
+                this.p++;
+                this.speed += 0.3;
+                this.emit({
+                    boxHit: {
+                        type: 1,
+                        id: this.game.on_box.indexOf(p.parent)
+                    }
+                });
+                if (!p.removed) p.remove();
+                this.emitSt(true);
+            }
+        }
+    }
+    clearStructures() {
+        for (const st of this.structures){
+            if (!st) continue;
+            st.alive = false;
+            st.cancelInterval?.();
+            if (st.chien0Timer) clearTimeout(st.chien0Timer);
+        }
+        this.structures = [];
+    }
+    fakeGame() {
+        const bot = this;
+        const fakeStar = ()=>({
+                star: {
+                    alpha: 1
+                },
+                mesmerized: false,
+                skill_select: [
+                    ...bot.skillSelect
+                ],
+                skill: bot.skills,
+                skill_gage: [
+                    {
+                        innerText: ""
+                    },
+                    {
+                        innerText: ""
+                    },
+                    {
+                        innerText: ""
+                    }
+                ],
+                skill_gage_cost: [
+                    {
+                        innerText: "",
+                        innerHTML: ""
+                    },
+                    {
+                        innerText: "",
+                        innerHTML: ""
+                    },
+                    {
+                        innerText: "",
+                        innerHTML: ""
+                    }
+                ],
+                st: {
+                    position: bot.position,
+                    y: bot.y,
+                    d: bot.d,
+                    speed: bot.speed,
+                    p: bot.p,
+                    cost_speed: 0.5,
+                    canShot: [
+                        1,
+                        1,
+                        1
+                    ]
+                },
+                cost: bot.cost,
+                structures: [],
+                custom: [],
+                i: bot.chara
+            });
+        const me = fakeStar();
+        return {
+            me,
+            enemy: fakeStar(),
+            get start () {
+                return bot.game.start;
+            },
+            get delete_box () {
+                return bot.game.delete_box;
+            },
+            setStruct: (_star, type, x, extra)=>bot.createStruct(type, x, extra),
+            gs: {
+                set: ()=>{},
+                send: ()=>{}
+            }
+        };
+    }
+    runSkillEffects(skill, extra) {
+        const game = this.fakeGame();
+        for (const shotDef of skill.shots){
+            setTimeout(()=>{
+                if (this.closed || !this.active) return;
+                const fakeShot = {
+                    isme: true,
+                    star: game.me,
+                    enemy: game.enemy,
+                    bx: this.position,
+                    by: this.y - 50,
+                    t: 0,
+                    parent: {
+                        game,
+                        extra,
+                        define: skill
+                    }
+                };
+                try {
+                    shotDef.func.call(fakeShot, 0, extra);
+                } catch (_e) {}
+                const selected = game.me.skill_select;
+                if (selected.some((id, i)=>id !== this.skillSelect[i])) {
+                    this.skillSelect = selected;
+                    this.skills = this.skillSelect.map((id)=>skillById(id));
+                    this.emit({
+                        set: {
+                            skill_select: this.skillSelect
+                        }
+                    });
+                }
+            }, shotDef.delay || 0);
+        }
+    }
+    createStruct(type, x, extra) {
+        if (this.closed || !this.active || this.game.start === 2) return;
+        const id = this.structures.length;
+        const struct = {
+            id,
+            type,
+            define: structs[type],
+            x: x ?? this.position,
+            extra,
+            alive: true,
+            skillcount: 0
+        };
+        this.structures[id] = struct;
+        const on = Date.now() + 200;
+        this.emit({
+            struct: {
+                type,
+                x: struct.x,
+                id,
+                on,
+                extra
+            }
+        });
+        setTimeout(()=>{
+            if (!struct.alive || !struct.define.interval) return;
+            let t = 0;
+            const handler = struct.define.interval.handler;
+            if (struct.define.chien0) {
+                struct.chien0Timer = setTimeout(()=>{
+                    if (struct.alive) handler.call(this.structThis(struct), t++);
+                }, 500);
+            }
+            struct.cancelInterval = every(struct.define.interval.ms, ()=>{
+                handler.call(this.structThis(struct), t);
+                t++;
+            });
+        }, 200);
+    }
+    structThis(struct) {
+        const bot = this;
+        return {
+            define: struct.define,
+            id: struct.id,
+            get x () {
+                return struct.x;
+            },
+            set x (v){
+                struct.x = v;
+            },
+            get y () {
+                return bot.y - 70;
+            },
+            extra: struct.extra,
+            isme: true,
+            get alive () {
+                return struct.alive;
+            },
+            get skillcount () {
+                return struct.skillcount;
+            },
+            game: bot.fakeGame(),
+            skill: (skillid, extra)=>bot.structSkill(struct, skillid, extra),
+            remove: ()=>bot.removeStruct(struct)
+        };
+    }
+    structSkill(struct, skillid, extra) {
+        if (!struct.alive || this.closed || !this.active) return;
+        struct.skillcount++;
+        const fullExtra = {
+            ...extra,
+            count: struct.skillcount,
+            y: this.y
+        };
+        this.emit({
+            skillstruct: {
+                id: struct.id,
+                skillid,
+                on: Date.now() + 100,
+                extra: fullExtra
+            }
+        });
+        setTimeout(()=>{
+            if (this.closed || !this.active) return;
+            this.runSkillEffects(skillById(skillid), fullExtra);
+        }, 100);
+    }
+    removeStruct(struct) {
+        if (!struct.alive) return;
+        struct.alive = false;
+        struct.cancelInterval?.();
+        if (struct.chien0Timer) clearTimeout(struct.chien0Timer);
+        this.emit({
+            rmstruct: {
+                id: struct.id
+            }
+        });
+    }
+    checkStructHits() {
+        if (!this.structures.some((st)=>st?.alive)) return;
+        for (const skill of Object.values(this.game.me.skills)){
+            for (const shot of skill.shots){
+                if (!shot || shot.removed || shot.t === 0) continue;
+                if (this.structHitShots.has(shot)) continue;
+                const bx = 700 - shot.x;
+                const by = 1000 - shot.y;
+                for (const struct of this.structures){
+                    if (!struct?.alive) continue;
+                    if (Math.abs(bx - struct.x) < 24 && Math.abs(by - (this.y - 70)) < 24) {
+                        this.structHitShots.add(shot);
+                        struct.define.onhit?.call(this.structThis(struct), shot);
+                        this.removeStruct(struct);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    checkHitByPlayer() {
+        for (const skill of Object.values(this.game.me.skills)){
+            for (const shot of skill.shots){
+                if (!shot || shot.removed || shot.t === 0) continue;
+                if (Math.abs(shot.x - this.screenX) < 36 && Math.abs(shot.y - this.screenY) < 36) {
+                    this.dead = true;
+                    this.active = false;
+                    this.emit({
+                        lose: true,
+                        finishSkill: skill.define.name
+                    });
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}
+class Skill {
+    define;
+    game;
+    extra;
+    id;
+    shots;
+    constructor(star, color, define, on, game, extra = {}, at){
+        this.define = define;
+        this.game = game;
+        this.extra = extra;
+        this.id = on;
+        this.shots = Array(define.shots.length);
+        define.shots.forEach((e, i)=>{
+            setTimeout(()=>{
+                const a = new Shot(e, star, color, i, this, at);
+                this.shots[i] = a;
+            }, e.delay);
+        });
+    }
+    remove() {
+        this.shots.forEach((e)=>{
+            e.remove();
+        });
+    }
+}
+class Shot {
+    index;
+    parent;
+    isme;
+    enemy;
+    movefunc;
+    color;
+    bx;
+    by;
+    graphics;
+    t;
+    undrils;
+    star;
+    _id;
+    x;
+    y;
+    removed;
+    data;
+    sprite;
+    constructor(def, star, color, index, parent, at){
+        this.index = index;
+        this.parent = parent;
+        this.isme = false;
+        this.x = 0;
+        this.y = 0;
+        this.removed = false;
+        console.log(def, this);
+        if (star == parent.game.me) {
+            this.isme = true;
+            this.enemy = parent.game.enemy;
+        } else {
+            this.enemy = parent.game.me;
+        }
+        this.movefunc = def.func.bind(this);
+        this.color = color;
+        if (at) {
+            this.bx = at[0];
+            this.by = at[1] - 10;
+        } else {
+            this.bx = star.st.position;
+            this.by = star.st.y - 50;
+        }
+        if (!def.texture) {
+            this.graphics = new PIXI.Graphics();
+        } else {
+            this.sprite = new PIXI.Sprite(textureSet[def.texture]);
+            this.sprite.x = parse(this.x);
+            this.sprite.y = parse(this.y);
+            app.stage.addChild(this.sprite);
+            this.sprite.anchor.set(0.5);
+            this.sprite.width = parse(50);
+            this.sprite.height = parse(50);
+            if (this.isme) {
+                this.sprite.rotation = Math.PI;
+            }
+        }
+        this.t = 0;
+        this.undrils = [];
+        this.star = star;
+        this._id = every(25, ()=>{
+            if (parent.game.delete_box) {
+                return this.remove();
+            }
+            let x, y = 0;
+            let mx, my, s;
+            try {
+                [mx, my, s] = this.movefunc(this.t, this.parent.extra);
+            } catch (e) {
+                console.error("movefunc error, shot removed", e);
+                return this.remove();
+            }
+            if (![
+                mx,
+                my,
+                s
+            ].every(Number.isFinite) || this.t > 4000) {
+                return this.remove();
+            }
+            if (!this.isme) {
+                x = 700 - (this.bx - mx);
+                y = 1000 - (this.by - my);
+            } else {
+                x = this.bx - mx;
+                y = this.by - my;
+            }
+            if (this.enemy.ishit(x, y, 15 + s * 7 / 2)) this.enemy.hit(1, this);
+            if (star.ishit(x, y, 25 + s * 7 / 2) && this.t > 10 && this.parent.define.catchable) {
+                star.hit(1, this);
+                this.remove();
+            }
+            if (!this.isme) {
+                for (const element of parent.game.me.structures){
+                    if (element && element.ishit(x, y, s * 7 / 2)) {
+                        console.log("hit", x, y, s * 7 / 2);
+                        element.onhit(this);
+                    }
+                }
+            }
+            if (this.isme) {
+                for(let i = 0; i < parent.game.on_box.length; i++){
+                    const e = parent.game.on_box[i];
+                    if (e.ishit(x, y, 20 * boxsize + s * 7 / 2)) {
+                        if (!def.drill) {
+                            e.hit(star);
+                            if (parent.game.start === 1) {
+                                parent.game.gs.shotDel({
+                                    skillId: parent.id,
+                                    index
+                                });
+                            }
+                            return this.remove();
+                        } else if (!this.undrils.includes(e)) {
+                            e.hit(star);
+                            const n = this.undrils.length;
+                            this.undrils[n] = e;
+                            setTimeout(()=>{
+                                delete this.undrils[n];
+                            }, 1000);
+                        }
+                    }
+                }
+            }
+            const r = s * 7 / 2;
+            if (x < 710 + r && x > -10 - r && y > -10 - r && y < 1010 + r) {
+                if (this.graphics) {
+                    this.graphics.clear();
+                    if (def.obake && this.by - my > 1200 - parent.game.me.st.y) {
+                        if (this.isme) {
+                            this.graphics.beginFill(this.color, this.t < 20 ? 1 - this.t / 40 : 0.5);
+                        } else {
+                            this.graphics.beginFill(this.color, this.t < 20 ? 1 - this.t / 20 : 0.01);
+                        }
+                    } else {
+                        this.graphics.beginFill(this.color);
+                    }
+                    if (def.drill) {
+                        this.graphics.drawRect(parse(x - s * 7 / 2 * Math.abs(Math.sin(this.t / 5))), parse(y - s * 7 / 2), parse(s * 7 * Math.abs(Math.sin(this.t / 5))), parse(s * 7));
+                    } else {
+                        this.graphics.drawRect(parse(x - s * 7 / 2), parse(y - s * 7 / 2), parse(s * 7), parse(s * 7));
+                    }
+                    this.graphics.endFill();
+                    if (this.removed) {
+                        return;
+                    }
+                    app.stage.addChild(this.graphics);
+                } else if (this.sprite) {
+                    this.sprite.visible = true;
+                    this.sprite.width = parse(s * 7);
+                    this.sprite.height = parse(s * 7);
+                    this.sprite.x = parse(x);
+                    this.sprite.y = parse(y);
+                }
+            } else {
+                this.graphics?.clear();
+                if (this.sprite) this.sprite.visible = false;
+            }
+            if (x > 1400 || x < -700 || y < -1000 || y > 2000) {
+                this.remove();
+            }
+            this.x = x;
+            this.y = y;
+            this.t += shot_speed;
+        });
+    }
+    remove() {
+        this._id();
+        if (this.graphics) {
+            app.stage.removeChild(this.graphics);
+        }
+        if (this.sprite) {
+            app.stage.removeChild(this.sprite);
+        }
+        this.removed = true;
+    }
+}
+class Structure {
+    define;
+    id;
+    parent;
+    enemy;
+    game;
+    x;
+    extra;
+    sprite;
+    _render;
+    _interval;
+    _chien0;
+    isme;
+    skillcount;
+    alive;
+    y;
+    constructor(define, id, parent, enemy, game, x, extra){
+        this.define = define;
+        this.id = id;
+        this.parent = parent;
+        this.enemy = enemy;
+        this.game = game;
+        this.x = x;
+        this.extra = extra;
+        this.skillcount = 0;
+        this.alive = true;
+        this.y = 0;
+        console.log("Structure", ...arguments);
+        textureSet[define.texture].baseTexture.scaleMode = PIXI.SCALE_MODES.NEAREST;
+        this.sprite = new PIXI.Sprite(textureSet[define.texture]);
+        app.stage.addChild(this.sprite);
+        this.isme = game.me === parent;
+        if (this.isme) {
+            this.sprite.tint = RGB_ME;
+        } else {
+            this.sprite.tint = RGB_ENEMY;
+            this.sprite.rotation = Math.PI;
+        }
+        this.y = this.parent.st.y - 70;
+        this.sprite.x = parse(this.isme ? this.x : 700 - this.x);
+        this.sprite.y = parse(this.isme ? this.y : 1000 - this.y);
+        this.sprite.width = parse(40);
+        this.sprite.height = parse(40);
+        this.sprite.anchor.set(0.5);
+        this._render = every(100, ()=>{
+            if (game.delete_box) {
+                this.remove();
+            }
+            this.y = this.parent.st.y - 70;
+            this.sprite.x = parse(this.isme ? this.x : 700 - this.x);
+            this.sprite.y = parse(this.isme ? this.y : 1000 - this.y);
+            this.sprite.width = parse(40);
+            this.sprite.height = parse(40);
+        });
+        if (define.interval) {
+            let t = 0;
+            if (define.chien0) {
+                this._chien0 = setTimeout(()=>{
+                    if (this.alive) define.interval.handler.call(this, t++);
+                }, 500);
+            }
+            this._interval = every(define.interval.ms, ()=>{
+                define.interval.handler.call(this, t);
+                t++;
+            });
+        }
+    }
+    skill(s, extra) {
+        if (!this.alive) return;
+        this.game.structSkillBegin(this, s, undefined, extra);
+    }
+    onhit(by) {
+        if (!this.alive) {
+            return;
+        }
+        if (this.define.onhit) {
+            this.define.onhit.call(this, by);
+        }
+        by.enemy === this.game.me && this.remove();
+    }
+    onParentSkill(skill) {
+        if (!this.alive) {
+            return;
+        }
+        if (this.define.onparentskill) {
+            this.define.onparentskill.call(this, skill);
+        }
+    }
+    ishit(x, y, r) {
+        r += 12;
+        return (x <= this.x && x > this.x - r || x > this.x && x < this.x + r) && (y < this.y && y > this.y - r || y > this.y && y < this.y + r);
+    }
+    remove() {
+        if (!this.alive) return;
+        if (this._chien0) clearTimeout(this._chien0);
+        this._render();
+        if (this._interval) {
+            this._interval();
+        }
+        let y = this.isme ? this.y : 1000 - this.y;
+        let x = this.isme ? this.x : 700 - this.x;
+        this.alive = false;
+        if (!this.define.bomb) {
+            this.sprite.rotation = Math.PI / 2;
+            this._render = every(50, ()=>{
+                y += this.isme ? 15 : -15;
+                this.sprite.x = parse(x);
+                this.sprite.y = parse(y);
+                this.sprite.width = parse(40);
+                this.sprite.height = parse(40);
+                if (y < -50 || y > 1050) {
+                    this._render();
+                    app.stage.removeChild(this.sprite);
+                    this.sprite.destroy();
+                }
+            });
+        } else {
+            this.sprite.x = parse(x);
+            this.sprite.y = parse(y);
+            this.sprite.width = parse(70);
+            this.sprite.height = parse(70);
+            this.sprite.tint = 0xFFFFFF;
+            setTimeout(()=>{
+                app.stage.removeChild(this.sprite);
+                this.sprite.destroy();
+            }, 250);
+        }
+        if (this.isme && this.game.start === 1) {
+            this.game.gs.send({
+                rmstruct: {
+                    id: this.id
+                }
+            });
+        }
+    }
+}
 function iceServers() {
     const custom = globalThis.ST_ICE_SERVERS;
     if (Array.isArray(custom) && custom.length) return custom;
@@ -12391,7 +12646,10 @@ class Game {
             this.gs.init(ps, box);
         };
         if (bot || mode === "bot") {
-            connect(new BotSocket(this), Math.floor(Math.random() * 5));
+            const botChara = new URLSearchParams(location.search).get("botchara");
+            connect(new BotSocket(this, {
+                chara: botChara === null ? undefined : Number(botChara)
+            }), Math.floor(Math.random() * 5));
         } else createGameSocket(`${wsBase || `${location.protocol.replace("http", "ws")}${location.host}/ws`}?${code}`, mode).then(([ps, box])=>connect(ps, box)).catch((e)=>{
             this.start = 2;
             this.delete_box = true;

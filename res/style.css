@@ -3,9 +3,6 @@
 .center { text-align: center; }
 .logo { width: 500px; }
 .heading { text-align: center;font-size: 30px; }
-.st-5 { margin: 0;overflow: hidden;background-color: #ccc; }
-.st-6 { width: 100vw;height: 149vw;overflow: hidden; }
-.st-7 { width: 150vw;height: 214.2vw;transform:scale(0.66);-o-transform:scale(0.66);-webkit-transform:scale(0.66);-moz-transform:scale(0.55);-ms-transform:scale(0.66);transform-origin:0 0;-o-transform-origin:0 0;-webkit-transform-origin:0 0;-moz-transform-origin:0 0;-ms-transform-origin:0 0; }
 .chara-btn { background-color: #0000; }
 .chara-img {
     width: calc(100vw / 14 - 18px);

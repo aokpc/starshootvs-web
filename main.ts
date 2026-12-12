@@ -60,9 +60,13 @@ export async function handler(
         "no-cache",
       );
     case "mobile":
+      // 互換用: 縦向き対応はindex.html側で行うためpremium版を返す
       return respond(
         request,
-        await Deno.readTextFile(PATH + "res/mobile.html"),
+        (await Deno.readTextFile(PATH + "res/index.html")).replace(
+          '<script src="./pixi.js">',
+          '<script>window.kakin=1;</script><script src="./pixi.js">',
+        ),
         "text/html",
         "no-cache",
       );

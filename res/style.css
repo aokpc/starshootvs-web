@@ -1,0 +1,60 @@
+/* style属性から移行したクラス定義 */
+.base { width:99.5%;height:100vh; }
+.center { text-align: center; }
+.logo { width: 500px; }
+.heading { text-align: center;font-size: 30px; }
+.st-5 { margin: 0;overflow: hidden;background-color: #ccc; }
+.st-6 { width: 100vw;height: 149vw;overflow: hidden; }
+.st-7 { width: 150vw;height: 214.2vw;transform:scale(0.66);-o-transform:scale(0.66);-webkit-transform:scale(0.66);-moz-transform:scale(0.55);-ms-transform:scale(0.66);transform-origin:0 0;-o-transform-origin:0 0;-webkit-transform-origin:0 0;-moz-transform-origin:0 0;-ms-transform-origin:0 0; }
+.chara-btn { background-color: #0000; }
+.chara-img { width: 85px; }
+.account-summary { text-align:center;font-size:26px;margin:0; }
+.drawer-link { text-align:center;font-size:24px;margin:8px 0; }
+.gold-link { color:#ffda60; }
+.mt16 { margin:16px 0 10px 0; }
+.mt10 { margin:10px 0 10px 0; }
+.desc-text { text-align: center; font-family: 'MS Gothic', sans-serif; }
+.st-16 { display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:0vw;background-color: #EF5350; }
+.st-17 { display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:10vw;background-color: #EF5350; }
+.st-18 { display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:20vw;background-color: #EF5350; }
+.st-19 { display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:30vw;background-color: #EF5350; }
+.st-20 { display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:40vw;background-color: #EF5350; }
+.st-21 { display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:60vw;background-color: #EF5350; }
+.st-22 { display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:70vw;background-color: #EF5350; }
+.st-23 { display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:80vw;background-color: #EF5350; }
+.st-24 { display: block; width: 3px; height: 3vh; position: absolute;top:0px;right:90vw;background-color: #EF5350; }
+.st-25 { display: block; width: 3px; height: 3vh; position: absolute;top:0px;left:0vw;background-color: #EF5350; }
+.st-26 { display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:0vw;background-color: #3bf; }
+.st-27 { display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:10vw;background-color: #3bf; }
+.st-28 { display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:20vw;background-color: #3bf; }
+.st-29 { display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:30vw;background-color: #3bf; }
+.st-30 { display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:40vw;background-color: #3bf; }
+.st-31 { display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:60vw;background-color: #3bf; }
+.st-32 { display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:70vw;background-color: #3bf; }
+.st-33 { display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:80vw;background-color: #3bf; }
+.st-34 { display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;right:90vw;background-color: #3bf; }
+.st-35 { display: block; width: 3px; height: 3vh; position: absolute;bottom:0px;left:0vw;background-color: #3bf; }
+.st-36 { font-size: 2.5vh; text-align: center; display: block; width: 33vw; height: 6vh; position: absolute;bottom:3.1vh;left:0vw;color: #fffc; background-color: #29B6F6; }
+.st-37 { font-weight: bold; font-size: 2.5vh; text-align: center; display: block; width: 33vw; height: 4vh; position: absolute;bottom:2.5vh;left:0vw;color: #fffc; }
+.st-38 { font-size: 2.5vh; text-align: center;display: block; width: 33vw; height: 6vh; position: absolute;bottom:3.1vh;left:33.3vw;color: #fffc; background-color: #29B6F6; }
+.st-39 { font-weight: bold; font-size: 2.5vh; text-align: center; display: block; width: 33vw; height: 4vh; position: absolute;bottom:2.5vh;left:33.3vw;color: #fffc; }
+.st-40 { font-size: 2.5vh; text-align: center;display: block; width: 33vw; height: 6vh; position: absolute;bottom:3.1vh;left:66.6vw;color: #fffc; background-color: #29B6F6; }
+.st-41 { font-weight: bold; font-size: 2.5vh; text-align: center; display: block; width: 33vw; height: 4vh; position: absolute;bottom:2.5vh;left:66.6vw;color: #fffc; }
+.st-42 { font-size: 2.5vh; text-align: center;display: block; width: 33vw; height: 6vh; position: absolute;top: 3.1vh;left:0vw;color: #fffc; background-color: #EF5350; }
+.st-43 { font-weight: bold; font-size: 2.5vh; text-align: center; display: block; width: 33vw; height: 4vh; position: absolute;top:5.7vh;left:0vw;color: #fffc; }
+.st-44 { font-size: 2.5vh; text-align: center;display: block; width: 33vw; height: 6vh; position: absolute;top: 3.1vh;left:33.3vw;color: #fffc; background-color: #EF5350; }
+.st-45 { font-weight: bold; font-size: 2.5vh; text-align: center; display: block; width: 33vw; height: 4vh; position: absolute;top:5.7vh;left:33.3vw;color: #fffc; }
+.st-46 { font-size: 2.5vh; text-align: center;display: block; width: 33vw; height: 6vh; position: absolute;top: 3.1vh;left:66.6vw;color: #fffc; background-color: #EF5350; }
+.st-47 { font-weight: bold; font-size: 2.5vh; text-align: center; display: block; width: 33vw; height: 4vh; position: absolute;top:5.7vh;left:66.6vw;color: #fffc; }
+.st-48 { display: block; width: 0vw; height: 3vh; position: absolute;top:0;right: 0;background-color: #EF5350;color: #EF5350; }
+.st-49 { display: block; width: 0vw; height: 3vh; position: absolute;bottom:0;left: 0;background-color: #29B6F6;color: #29B6F6 }
+.st-50 { text-align: center; width: 100vw;height: 3vh; font-size: 2.5vh;position: absolute;top: 0;left: 0vw;color: #fffc; }
+.st-51 { text-align: center;width: 100vw;height: 3vh; font-size: 2.5vh;position: absolute;bottom:0;left: 0vw;color: #fffc }
+.st-52 { height: 100vh; width: 70vh;margin-left: auto; margin-right: auto; }
+.st-53 { width:100vw; text-align: center; user-select: none; display: block; font-size: 2.5vh; position: absolute;top:50vh;right: 0;color: #fffc; }
+.st-54 { width:100vw; text-align: center; user-select: none; display: block; font-size: 2.5vh; position: absolute;top:75vh;right: 0;color: #29B6F6; }
+.st-55 { width:100vw; text-align: center; user-select: none; display: block; font-size: 2.5vh; position: absolute;top:25vh;right: 0;color: #EF5350; }
+.st-56 { display:none; position:absolute; top:32vh; left:0; width:100vw; z-index:10; pointer-events:none; }
+.st-57 { background-color:#e53935; color:#fff; font-size:4vh; padding:1vh 3vw; text-align:right; }
+.st-58 { text-align:center; font-size:9vh; font-weight:1000; color:#fff; text-shadow:4px 4px 0 #000; margin:-4.5vh 0; }
+.st-59 { background-color:#29B6F6; color:#fff; font-size:4vh; padding:1vh 3vw; }

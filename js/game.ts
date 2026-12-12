@@ -207,7 +207,7 @@ function select() {
         if (i > 13 && (!(globalThis as any).kakin)) {
             return
         }
-        document.getElementById("select")!.innerHTML += `<button type="button" style="background-color: #0000;" onclick="skillSelect(${i})"><img style="width: 85px;" src="/img/${e}1.png" alt=""></button>`
+        document.getElementById("select")!.innerHTML += `<button type="button" onclick="skillSelect(${i})" class="chara-btn"><img src="/img/${e}1.png" alt="" class="chara-img"></button>`
     })
 }
 */
@@ -250,7 +250,7 @@ function select() {
       return;
     }
     document.getElementById("select")!.innerHTML +=
-      `<button type="button" style="background-color: #0000;" onclick="skillSelect(${i})"><img style="width: 85px;" src="/img/${e}1.png" alt=""></button>`;
+      `<button type="button" onclick="skillSelect(${i})" class="chara-btn"><img src="/img/${e}1.png" alt="" class="chara-img"></button>`;
   });
 }
 
@@ -285,15 +285,15 @@ function setupAccountDrawer() {
   const drawer = document.createElement("div");
   drawer.id = "drawer";
   drawer.innerHTML =
-    `<p id="account-summary" style="text-align:center;font-size:26px;margin:0;">` +
+    `<p id="account-summary" class="account-summary">` +
     `${account.wins}勝 ${account.losses}敗</p>` +
-    '<p style="text-align:center;font-size:24px;margin:8px 0;">' +
-    '<a href="/battlelog.html" style="color:#ffda60;">バトルきろく</a></p>' +
+    '<p class="drawer-link">' +
+    '<a href="/battlelog.html" class="gold-link">バトルきろく</a></p>' +
     '<label>なまえ<input class="input" id="name" placeholder="なまえ" type="text"></label>' +
     '<label>エモート<input class="input" id="emoji" placeholder="エモート(4つを+区切り)" type="text"></label>' +
     '<label>カスタムコード<input class="input" id="custom" placeholder="カスタムせいじん(<Skin1>+<Skin2>)" type="text"></label>' +
     ((window as any).kakin
-      ? '<button type="button" onclick="preview()" style="margin:16px 0 10px 0;" class="run">カスタムせいじんのプレビュー</button>'
+      ? '<button type="button" onclick="preview()" class="run mt16">カスタムせいじんのプレビュー</button>'
       : "");
   document.body.append(btn, drawer);
   btn.onclick = () => drawer.classList.toggle("open");
@@ -324,8 +324,8 @@ function setupAccountDrawer() {
 function setupRunArea() {
   setupAccountDrawer();
   document.getElementById("run")!.innerHTML =
-    '<input style="margin:10px 0 10px 0;" class="input" id="id" placeholder="ルーム ID" type="text">' +
-    '<button type="button" onclick="run()" style="margin:10px 0 10px 0;" class="run">▶︎あそぶ</button>';
+    '<input class="input mt10" id="id" placeholder="ルーム ID" type="text">' +
+    '<button type="button" onclick="run()" class="run mt10">▶︎あそぶ</button>';
   const id = document.getElementById("id") as HTMLInputElement;
   id.value = url.searchParams.get("code") || account.roomCode;
   id.addEventListener("change", () => {
@@ -438,7 +438,7 @@ export function skillSelect(i: number) {
     };
   });
 
-  document.getElementById("desc")!.innerHTML = `<h1 style="text-align: center;">${skills.name}</h1><h3 style="text-align: center; font-family: 'MS Gothic', sans-serif;">${skills.desc}</h3>`;
+  document.getElementById("desc")!.innerHTML = `<h1 class="center">${skills.name}</h1><h3 class="desc-text">${skills.desc}</h3>`;
 }
 function restart() {
   checkVer();
@@ -446,15 +446,15 @@ function restart() {
   bgm.currentTime = 0;
   bgm.play();
   document.getElementById("base")!.innerHTML =
-    `<h1 style="text-align: center;"><img style="width: 500px;" src="/img/shiny_logo.gif" alt="">
+    `<h1 class="center"><img src="/img/shiny_logo.gif" alt="" class="logo">
         </h1>
-        <h1 style="text-align: center;font-size: 30px;">
+        <h1 class="heading">
             キャラをせんたく
         </h1>
         <div id="select">
         </div>
         <div id="desc"></div>
-        <h1 style="text-align: center;font-size: 30px;">
+        <h1 class="heading">
             スキルをせんたく
         </h1>
         <div id="skill-select">

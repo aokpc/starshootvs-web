@@ -10441,7 +10441,7 @@ class BotSocket extends EventTarget {
                 const time = (this.screenY - shot.y) / vy;
                 if (time < 0 || time > 1200) continue;
                 const predX = shot.x + vx * time;
-                if (Math.abs(predX - this.screenX) > 55 * 1.5) continue;
+                if (Math.abs(predX - this.screenX) > shot.size * 7 + 82) continue;
                 if (!threat || time < threat.time) threat = {
                     predX,
                     time
@@ -10847,6 +10847,7 @@ class Shot {
     _id;
     x;
     y;
+    size;
     removed;
     data;
     sprite;
@@ -10856,6 +10857,7 @@ class Shot {
         this.isme = false;
         this.x = 0;
         this.y = 0;
+        this.size = 3;
         this.removed = false;
         console.log(def, this);
         if (star == parent.game.me) {
@@ -10909,6 +10911,7 @@ class Shot {
             ].every(Number.isFinite) || this.t > 4000) {
                 return this.remove();
             }
+            this.size = s;
             if (!this.isme) {
                 x = 700 - (this.bx - mx);
                 y = 1000 - (this.by - my);

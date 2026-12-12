@@ -302,7 +302,8 @@ export class BotSocket extends EventTarget implements GameTransport {
         const time = (this.screenY - shot.y) / vy; // botの高さに届くまで
         if (time < 0 || time > 1200) continue;
         const predX = shot.x + vx * time;
-        if (Math.abs(predX - this.screenX) > 55 * 1.5) continue;
+        // 弾の大きさ (直径 size*7) + 82 の範囲に入る軌道を避ける
+        if (Math.abs(predX - this.screenX) > shot.size * 7 + 82) continue;
         if (!threat || time < threat.time) threat = { predX, time };
       }
     }

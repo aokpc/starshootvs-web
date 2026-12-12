@@ -48,6 +48,8 @@ export class Shot {
   _id: () => void;
   x: number = 0;
   y: number = 0;
+  // 直近の弾の大きさ (movefuncの第3戻り値)。botの回避判定用
+  size: number = 3;
   removed: boolean = false;
   data: any;
   sprite?: PIXI.Sprite;
@@ -107,6 +109,7 @@ export class Shot {
       if (![mx, my, s].every(Number.isFinite) || this.t > 4000) {
         return this.remove();
       }
+      this.size = s;
       if (!this.isme) {
         x = 700 - (this.bx - mx);
         y = 1000 - (this.by - my);

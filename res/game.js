@@ -10184,6 +10184,7 @@ class BotSocket extends EventTarget {
     drillHits;
     structures;
     structHitShots;
+    dodgeLatch;
     constructor(game, options = {}){
         super();
         this.game = game;
@@ -10423,6 +10424,11 @@ class BotSocket extends EventTarget {
         };
     }
     dodgeTarget() {
+        const latch = this.dodgeLatch;
+        if (latch && !latch.shot.removed && latch.shot.y > this.screenY - 50) {
+            return latch.position;
+        }
+        this.dodgeLatch = undefined;
         const now = Date.now();
         let threat;
         for (const skill of Object.values(this.game.me.skills)){
@@ -10441,18 +10447,24 @@ class BotSocket extends EventTarget {
                 const time = (this.screenY - shot.y) / vy;
                 if (time < 0 || time > 1200) continue;
                 const predX = shot.x + vx * time;
-                if (Math.abs(predX - this.screenX) > shot.size * 7 + 82) continue;
+                if (Math.abs(predX - this.screenX) > 100) continue;
                 if (!threat || time < threat.time) threat = {
                     predX,
-                    time
+                    time,
+                    shot
                 };
             }
         }
         if (!threat) return undefined;
-        const away = threat.predX > this.screenX ? 170 * 1.5 : -170 * 1.5;
+        const away = threat.predX > this.screenX ? 300 : -300;
         let position = this.position + away;
         if (position < 60 || position > 640) position = this.position - away;
-        return Math.max(60, Math.min(640, position));
+        position = Math.max(60, Math.min(640, position));
+        this.dodgeLatch = {
+            shot: threat.shot,
+            position
+        };
+        return position;
     }
     boxAim(box) {
         const travelTicks = Math.max(0, (box.y - this.screenY) / 6.8) + 20;

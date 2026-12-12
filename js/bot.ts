@@ -78,6 +78,10 @@ export class BotSocket extends EventTarget implements GameTransport {
   // bot側でシミュレーションする構造物 (index = 構造物id)
   private structures: BotStruct[] = [];
   private structHitShots = new WeakSet<object>();
+  private dodgeLatch?: {
+    shot: { removed: boolean; y: number };
+    position: number;
+  };
 
   constructor(private game: Game, options: BotOptions = {}) {
     super();
@@ -288,8 +292,14 @@ export class BotSocket extends EventTarget implements GameTransport {
   // 相手の弾の軌道を予測し、当たるなら避ける移動先を返す。
   // 弾の速度は前回位置との差分から求める (曲がる弾にも追従する)。
   private dodgeTarget(): number | undefined {
+    // 回避中は逃げ先を固定する (軌道を横切るたびに方向が反転して当たるのを防ぐ)
+    const latch = this.dodgeLatch;
+    if (latch && !latch.shot.removed && latch.shot.y > this.screenY - 50) {
+      return latch.position;
+    }
+    this.dodgeLatch = undefined;
     const now = Date.now();
-    let threat: { predX: number; time: number } | undefined;
+    let threat: { predX: number; time: number; shot: object } | undefined;
     for (const skill of Object.values(this.game.me.skills)) {
       for (const shot of skill.shots) {
         if (!shot || shot.removed || shot.t === 0) continue;
@@ -302,17 +312,18 @@ export class BotSocket extends EventTarget implements GameTransport {
         const time = (this.screenY - shot.y) / vy; // botの高さに届くまで
         if (time < 0 || time > 1200) continue;
         const predX = shot.x + vx * time;
-        // 弾の大きさ (直径 size*7) + 82 の範囲に入る軌道を避ける
-        if (Math.abs(predX - this.screenX) > shot.size * 7 + 82) continue;
-        if (!threat || time < threat.time) threat = { predX, time };
+        if (Math.abs(predX - this.screenX) > 100) continue;
+        if (!threat || time < threat.time) threat = { predX, time, shot };
       }
     }
     if (!threat) return undefined;
     // 弾の反対側へ逃げる (画面左へ逃げる = positionを増やす)
-    const away = threat.predX > this.screenX ? 170 * 1.5 : -170 * 1.5;
+    const away = threat.predX > this.screenX ? 300 : -300;
     let position = this.position + away;
     if (position < 60 || position > 640) position = this.position - away;
-    return Math.max(60, Math.min(640, position));
+    position = Math.max(60, Math.min(640, position));
+    this.dodgeLatch = { shot: threat.shot as any, position };
+    return position;
   }
 
   // 箱の迎撃点 (弾が届く頃の箱の画面xと、そこへ合わせる移動先)

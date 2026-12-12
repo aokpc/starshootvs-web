@@ -10028,7 +10028,7 @@ class BotSocket extends EventTarget {
                 const drill = skill.define.shots[shot.index]?.drill;
                 for (const box of game.on_box){
                     if (!box.allive) continue;
-                    if (!box.ishit(shot.x, shot.y, 33)) continue;
+                    if (!box.ishit(shot.x, shot.y, 50)) continue;
                     if (drill) {
                         let hits = this.drillHits.get(shot);
                         if (!hits) this.drillHits.set(shot, hits = new Map());

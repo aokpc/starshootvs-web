@@ -356,8 +356,8 @@ export class BotSocket extends EventTarget implements GameTransport {
         const drill = skill.define.shots[shot.index]?.drill;
         for (const box of game.on_box) {
           if (!box.allive) continue;
-          // 判定半径は Shot.ts の isme 側 (20*boxsize + s*7/2) の近似
-          if (!box.ishit(shot.x, shot.y, 33)) continue;
+          // bot側は箱の判定を大きめにする (プレイヤー側は約33)
+          if (!box.ishit(shot.x, shot.y, 50)) continue;
           if (drill) {
             let hits = this.drillHits.get(shot);
             if (!hits) this.drillHits.set(shot, hits = new Map());

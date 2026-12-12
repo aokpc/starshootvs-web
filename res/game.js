@@ -11563,6 +11563,17 @@ addEventListener("click", ()=>{
 }, {
     once: true
 });
+addEventListener("message", (e)=>{
+    if (e.origin !== location.origin) return;
+    if (e.data?.type !== "starshoot-key" || typeof e.data.key !== "string") {
+        return;
+    }
+    dispatchEvent(new KeyboardEvent("keydown", {
+        key: e.data.key,
+        bubbles: true,
+        cancelable: true
+    }));
+});
 async function updateStatus() {
     const st = document.getElementById("st");
     if (!st) return;

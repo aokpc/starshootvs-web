@@ -22,6 +22,9 @@ deno task run   # http://localhost:4301/
 - `js/Shot.ts` / `Box.ts` / `P.ts` / `structure.ts` — 弾・ボックス・P・設置物
 - `js/P2PSocket.ts` — WebRTC接続、連番・再送、時計オフセット推定
 - `js/GameSocket.ts` — 対戦イベントの送受信（時刻は相手の時計に変換して送る）
+- `js/bot.ts` — クライアント内bot。`GameTransport` を実装し GameSocket に入れる。
+  箱攻撃・P回収・3技での攻撃を行う。キャラ選択後の「🤖botとあそぶ」か
+  `?transport=bot` で対戦できる
 - `js/state.ts` — 共有状態（循環import回避）、`js/tick.ts` — 共通スケジューラ
 - `res/` — HTML、画像、BGM、同梱PixiJS、生成済み `game.js`
 

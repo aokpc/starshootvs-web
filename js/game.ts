@@ -7,6 +7,7 @@ import { chara_list, load_skill, p_skill, skillById, skill_list } from "./skill.
 import { P } from "./P.ts";
 import { Box } from "./Box.ts";
 import { GameSocket } from "./GameSocket.ts";
+import { BotSocket } from "./bot.ts";
 import { Skill } from "./Shot.ts";
 import { Structure } from "./structure.ts";
 import { structs } from "./struct.ts";
@@ -337,7 +338,8 @@ function setupRunArea() {
   setupAccountDrawer();
   document.getElementById("run")!.innerHTML =
     '<input class="input mt10" id="id" placeholder="ルーム ID" type="text">' +
-    '<button type="button" onclick="run()" class="run mt10">▶︎あそぶ</button>';
+    '<button type="button" onclick="run()" class="run mt10">▶︎あそぶ</button>' +
+    '<button type="button" onclick="runBot()" class="run mt10">🤖botとあそぶ</button>';
   const id = document.getElementById("id") as HTMLInputElement;
   id.value = url.searchParams.get("code") || account.roomCode;
   id.addEventListener("change", () => {
@@ -480,11 +482,12 @@ function restart() {
 }
 // 輸送方式とwsサーバーの指定。優先順位: URLパラメータ > window設定 > 既定。
 //   ?transport=ws            対戦データをwsサーバー中継にする (既定 webrtc)
+//   ?transport=bot           クライアント内のbotと対戦する
 //   ?ws=wss://example.com/ws 外部wsサーバーのエンドポイント (部屋コードは ?code で付く)
 //   ?api=https://example.com /rooms /online の取得先 (省略時はws指定から導出)
 //   window.ST_TRANSPORT / ST_WS_URL / ST_API_URL でも同じ指定ができる
 function transportConfig(): {
-  mode: TransportMode;
+  mode: TransportMode | "bot";
   wsBase?: string;
   apiBase: string;
 } {
@@ -499,16 +502,20 @@ function transportConfig(): {
     apiBase = wsBase.replace(/^ws/, "http").replace(/\/ws$/, "");
   }
   return {
-    mode: mode === "ws" ? "ws" : "webrtc",
+    mode: mode === "ws" ? "ws" : mode === "bot" ? "bot" : "webrtc",
     wsBase,
     apiBase: apiBase.replace(/\/$/, ""),
   };
 }
 
-export async function run() {
+export function runBot() {
+  return run(true);
+}
+
+export async function run(bot = false) {
   await checkVer();
   let code = "s" + (document.getElementById("id") as HTMLInputElement).value;
-  const rooms = await fetch(`${transportConfig().apiBase}/rooms`)
+  const rooms = bot ? {} : await fetch(`${transportConfig().apiBase}/rooms`)
     .then((res) => res.json())
     .catch(() => ({}));
   if (rooms[code] === "start") {
@@ -549,7 +556,7 @@ export async function run() {
   if (customInput) account.customCode = customInput.value;
   account.charaSkills[chara] = skill;
   saveAccount(account);
-  start(chara, skill, code);
+  start(chara, skill, code, bot);
 }
 export async function preview() {
   document.getElementById("drawer")?.classList.remove("open");
@@ -570,7 +577,12 @@ export async function preview() {
   el2.src = img[1];
   document.getElementById("preview")!.appendChild(el2);
 }
-async function start(i: number, skill: [number, number, number], code: string) {
+async function start(
+  i: number,
+  skill: [number, number, number],
+  code: string,
+  bot = false,
+) {
   const custom = document.getElementById("custom")
     ? (document.getElementById("custom") as HTMLInputElement).value.split(
       "+",
@@ -597,7 +609,9 @@ async function start(i: number, skill: [number, number, number], code: string) {
     code,
     custom,
     emojis.length === 4 ? emojis : ["⭐️", "💦", "💢", "❤️"],
+    bot,
   );
+  (globalThis as any).debugGame = debug;
 }
 
 // エモートはキャラに追従するPixiテキスト
@@ -640,6 +654,7 @@ export class Game {
     code = "play",
     custom: string[] | [] = [],
     public emojis: string[] = ["⭐️", "💦", "💢", "❤️"],
+    bot = false,
   ) {
     document.getElementById("base")!.style.backgroundColor = "#003";
     document.getElementById("shoot")!.appendChild(app.canvas);
@@ -649,10 +664,10 @@ export class Game {
       this,
     );
     const { mode, wsBase } = transportConfig();
-    createGameSocket(
-      `${wsBase || `${location.protocol.replace("http", "ws")}${location.host}/ws`}?${code}`,
-      mode,
-    ).then(([ps, box]) => {
+    const connect = (
+      ps: Parameters<GameSocket["init"]>[0],
+      box: number,
+    ) => {
       this.codeHash = box;
       ps.addEventListener("close", () => {
         if (this.result) {
@@ -665,7 +680,14 @@ export class Game {
         }
       });
       this.gs.init(ps, box);
-    }).catch((e) => {
+    };
+    if (bot || mode === "bot") {
+      // クライアント内のbotをGameSocketに入れる
+      connect(new BotSocket(this), Math.floor(Math.random() * 5));
+    } else createGameSocket(
+      `${wsBase || `${location.protocol.replace("http", "ws")}${location.host}/ws`}?${code}`,
+      mode,
+    ).then(([ps, box]) => connect(ps, box)).catch((e) => {
       this.start = 2;
       this.delete_box = true;
       this.status(
@@ -828,7 +850,9 @@ export class Game {
     this.chara(i, custom);
     this.statusTxt = document.getElementById("status")!;
     this.status(
-      `コード ${code.substring(1)} であいてをさがしています...`,
+      bot || mode === "bot"
+        ? "BOTとたいせんします"
+        : `コード ${code.substring(1)} であいてをさがしています...`,
     );
     this.cost(this.me);
     this.base = document.getElementById("base")!;
@@ -1676,4 +1700,4 @@ async function pwToImgURL(pw: string) {
 })();
 
 // index.html の onclick から呼べるように公開する (type="module" 化のため)
-Object.assign(globalThis, { skillSelect, run, preview });
+Object.assign(globalThis, { skillSelect, run, runBot, preview });

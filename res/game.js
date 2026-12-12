@@ -9694,6 +9694,340 @@ class GameSocket {
         }
     }
 }
+const COST_SPEED = 0.5;
+const SKILL_DELAY = 400;
+class BotSocket extends EventTarget {
+    game;
+    isOfferer;
+    position;
+    y;
+    d;
+    speed;
+    p;
+    cost;
+    active;
+    dead;
+    chara;
+    skillSelect;
+    botName;
+    skills;
+    skillcount;
+    cooldownUntil;
+    battleStartAt;
+    closed;
+    cancelTick;
+    lastStAt;
+    lastSt;
+    handledShots;
+    drillHits;
+    constructor(game, options = {}){
+        super();
+        this.game = game;
+        this.isOfferer = true;
+        this.position = 350;
+        this.y = 900;
+        this.d = 0;
+        this.speed = 7;
+        this.p = 0;
+        this.cost = 0;
+        this.active = false;
+        this.dead = false;
+        this.skillcount = [
+            0,
+            0,
+            0
+        ];
+        this.cooldownUntil = [
+            0,
+            0,
+            0
+        ];
+        this.battleStartAt = 0;
+        this.closed = false;
+        this.lastStAt = 0;
+        this.lastSt = "";
+        this.handledShots = new WeakSet();
+        this.drillHits = new WeakMap();
+        this.chara = options.chara ?? 1;
+        this.skillSelect = options.skillSelect ?? [
+            3,
+            4,
+            5
+        ];
+        this.botName = options.name ?? "BOT";
+        this.skills = this.skillSelect.map((id)=>skillById(id));
+        queueMicrotask(()=>{
+            this.emit({
+                name: this.botName
+            });
+            this.emit({
+                set: {
+                    i: this.chara,
+                    custom: [],
+                    skill_select: this.skillSelect,
+                    cost: 0
+                }
+            });
+            this.emitSt(true);
+        });
+        this.cancelTick = every(25, ()=>this.tick());
+    }
+    toPeerTime(t) {
+        return t;
+    }
+    send(data) {
+        if (data.lose) {
+            this.active = false;
+            return;
+        }
+        if (data.start) {
+            const begin = data.start + 1000;
+            setTimeout(()=>{
+                if (this.closed) return;
+                this.position = 350;
+                this.y = 900;
+                this.d = 0;
+                this.speed = 7;
+                this.p = 0;
+                this.cost = 0;
+                this.skillcount = [
+                    0,
+                    0,
+                    0
+                ];
+                this.cooldownUntil = [
+                    0,
+                    0,
+                    0
+                ];
+                this.dead = false;
+                this.battleStartAt = Date.now();
+                this.active = true;
+                this.emitSt(true);
+            }, Math.max(0, begin - Date.now()));
+        }
+    }
+    close() {
+        if (this.closed) return;
+        this.closed = true;
+        this.active = false;
+        this.cancelTick?.();
+        this.dispatchEvent(new Event("close"));
+    }
+    emit(event) {
+        if (this.closed) return;
+        this.dispatchEvent(new MessageEvent("message", {
+            data: {
+                ...event,
+                on: Date.now()
+            }
+        }));
+    }
+    emitSt(force = false) {
+        const st = {
+            position: Math.round(this.position),
+            y: Math.round(this.y),
+            d: this.d,
+            speed: this.speed,
+            p: this.p,
+            cost_speed: 0.5,
+            canShot: this.cooldownUntil.map((t)=>Date.now() >= t ? 1 : 0)
+        };
+        const key = JSON.stringify(st);
+        if (!force && key === this.lastSt) return;
+        if (!force && Date.now() - this.lastStAt < 100) return;
+        this.lastSt = key;
+        this.lastStAt = Date.now();
+        this.emit({
+            st
+        });
+    }
+    get screenX() {
+        return 700 - this.position;
+    }
+    get screenY() {
+        return 1000 - this.y;
+    }
+    canFire(n) {
+        if (Date.now() < this.cooldownUntil[n]) return false;
+        if (this.cost < this.skills[n].cost * 100) return false;
+        if (n === 1 && this.p < this.skills[1].p) return false;
+        if (n === 2 && this.p < this.skills[1].p + this.skills[2].p) return false;
+        return true;
+    }
+    fire(n) {
+        this.cost -= this.skills[n].cost * 100;
+        this.cooldownUntil[n] = Date.now() + SKILL_DELAY;
+        this.skillcount[n]++;
+        this.emit({
+            skillBegin: {
+                target: n,
+                on: Date.now() + 100,
+                extra: {
+                    cost: 0,
+                    count: this.skillcount[n],
+                    y: this.y
+                }
+            },
+            set: {
+                cost: this.cost
+            }
+        });
+    }
+    tick() {
+        if (!this.active || this.dead || this.game.start !== 1) return;
+        this.cost = Math.min(1000, this.cost + COST_SPEED * 2.5);
+        if (Date.now() - this.battleStartAt > 60000 && this.y > 550) {
+            this.y = Math.max(550, this.y - 0.05);
+        }
+        if (this.checkHitByPlayer()) return;
+        this.checkBoxHits();
+        this.collectP();
+        const target = this.decideTarget();
+        const dx = target.position - this.position;
+        this.d = Math.abs(dx) < 6 ? 0 : Math.sign(dx);
+        this.decideFire(target);
+        const next = this.position + this.d * this.speed / 10 * 2.5;
+        if (next > 50 && next < 650) this.position = next;
+        this.emitSt();
+    }
+    decideTarget() {
+        const game = this.game;
+        let bestP;
+        for (const p of game.on_p){
+            if (p.d !== -1 || p.removed) continue;
+            if (p.y < this.screenY - 40) continue;
+            const position = 700 - p.x;
+            const timeBot = Math.abs(position - this.position) / (this.speed * 10) * 1000;
+            const timeP = (p.y - this.screenY) / (1.6 / 25);
+            if (timeBot > timeP + 500) continue;
+            if (!bestP || timeBot < bestP.time) bestP = {
+                position,
+                time: timeBot
+            };
+        }
+        if (bestP) return {
+            mode: "p",
+            position: bestP.position
+        };
+        const needP = this.p < this.skills[1].p + this.skills[2].p;
+        if (needP) {
+            const box = this.pickBox();
+            if (box) return {
+                mode: "box",
+                ...box
+            };
+        }
+        const me = game.me.st;
+        return {
+            mode: "player",
+            position: 700 - (me.position + me.d * 30)
+        };
+    }
+    pickBox() {
+        let best;
+        for (const box of this.game.on_box){
+            if (!box.allive || box.x < -60 || box.x > 760) continue;
+            const travelTicks = Math.max(0, (box.y - this.screenY) / 6.8);
+            const boxPredX = box.x + box.d * box_speeds[box.v - 1] * travelTicks;
+            if (boxPredX < 40 || boxPredX > 660) continue;
+            const position = 700 - boxPredX;
+            const score = Math.abs(position - this.position) + (box.v - 1) * 60;
+            if (!best || score < best.score) best = {
+                position,
+                boxPredX,
+                score
+            };
+        }
+        return best;
+    }
+    decideFire(target) {
+        const alignedPlayer = Math.abs(this.screenX - this.game.me.st.position);
+        if (this.canFire(2) && alignedPlayer < 35) return this.fire(2);
+        if (this.canFire(1) && alignedPlayer < 70 && this.p >= this.skills[1].p + this.skills[2].p) {
+            return this.fire(1);
+        }
+        if (this.canFire(0)) {
+            if (target.mode === "box" && target.boxPredX !== undefined && Math.abs(this.screenX - target.boxPredX) < 24) {
+                return this.fire(0);
+            }
+            if (target.mode === "player" && alignedPlayer < 24 && this.cost >= 400) {
+                return this.fire(0);
+            }
+        }
+    }
+    checkBoxHits() {
+        const game = this.game;
+        for (const skill of Object.values(game.enemy.skills)){
+            for (const shot of skill.shots){
+                if (!shot || shot.removed || shot.t === 0) continue;
+                if (this.handledShots.has(shot)) continue;
+                const drill = skill.define.shots[shot.index]?.drill;
+                for (const box of game.on_box){
+                    if (!box.allive) continue;
+                    if (!box.ishit(shot.x, shot.y, 33)) continue;
+                    if (drill) {
+                        let hits = this.drillHits.get(shot);
+                        if (!hits) this.drillHits.set(shot, hits = new Map());
+                        if (Date.now() - (hits.get(box) ?? 0) < 1000) continue;
+                        hits.set(box, Date.now());
+                    }
+                    this.emit({
+                        boxHit: {
+                            type: 0,
+                            value: box.v,
+                            id: game.on_box.indexOf(box)
+                        }
+                    });
+                    if (!drill) {
+                        this.handledShots.add(shot);
+                        this.emit({
+                            shotDel: {
+                                skillId: skill.id,
+                                index: shot.index
+                            }
+                        });
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    collectP() {
+        for (const p of this.game.on_p){
+            if (p.d !== -1 || p.removed) continue;
+            if (Math.abs(p.x - this.screenX) < 46 && Math.abs(p.y - this.screenY) < 46) {
+                this.p++;
+                this.speed += 0.3;
+                this.emit({
+                    boxHit: {
+                        type: 1,
+                        id: this.game.on_box.indexOf(p.parent)
+                    }
+                });
+                if (!p.removed) p.remove();
+                this.emitSt(true);
+            }
+        }
+    }
+    checkHitByPlayer() {
+        for (const skill of Object.values(this.game.me.skills)){
+            for (const shot of skill.shots){
+                if (!shot || shot.removed || shot.t === 0) continue;
+                if (Math.abs(shot.x - this.screenX) < 36 && Math.abs(shot.y - this.screenY) < 36) {
+                    this.dead = true;
+                    this.active = false;
+                    this.emit({
+                        lose: true,
+                        finishSkill: skill.define.name
+                    });
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}
 class Skill {
     define;
     game;
@@ -11707,7 +12041,7 @@ function setupAccountDrawer() {
 }
 function setupRunArea() {
     setupAccountDrawer();
-    document.getElementById("run").innerHTML = '<input class="input mt10" id="id" placeholder="ルーム ID" type="text">' + '<button type="button" onclick="run()" class="run mt10">▶︎あそぶ</button>';
+    document.getElementById("run").innerHTML = '<input class="input mt10" id="id" placeholder="ルーム ID" type="text">' + '<button type="button" onclick="run()" class="run mt10">▶︎あそぶ</button>' + '<button type="button" onclick="runBot()" class="run mt10">🤖botとあそぶ</button>';
     const id = document.getElementById("id");
     id.value = url.searchParams.get("code") || account.roomCode;
     id.addEventListener("change", ()=>{
@@ -11824,15 +12158,18 @@ function transportConfig() {
         apiBase = wsBase.replace(/^ws/, "http").replace(/\/ws$/, "");
     }
     return {
-        mode: mode === "ws" ? "ws" : "webrtc",
+        mode: mode === "ws" ? "ws" : mode === "bot" ? "bot" : "webrtc",
         wsBase,
         apiBase: apiBase.replace(/\/$/, "")
     };
 }
-async function run() {
+function runBot() {
+    return run(true);
+}
+async function run(bot = false) {
     await checkVer();
     let code = "s" + document.getElementById("id").value;
-    const rooms = await fetch(`${transportConfig().apiBase}/rooms`).then((res)=>res.json()).catch(()=>({}));
+    const rooms = bot ? {} : await fetch(`${transportConfig().apiBase}/rooms`).then((res)=>res.json()).catch(()=>({}));
     if (rooms[code] === "start") {
         alert("重複したコードです!");
         return;
@@ -11866,7 +12203,7 @@ async function run() {
     if (customInput) account.customCode = customInput.value;
     account.charaSkills[chara] = skill;
     saveAccount(account);
-    start(chara, skill, code);
+    start(chara, skill, code, bot);
 }
 async function preview() {
     document.getElementById("drawer")?.classList.remove("open");
@@ -11886,7 +12223,7 @@ async function preview() {
     el2.src = img[1];
     document.getElementById("preview").appendChild(el2);
 }
-async function start(i, skill, code) {
+async function start(i, skill, code, bot = false) {
     const custom = document.getElementById("custom") ? document.getElementById("custom").value.split("+") : [];
     const emojis = account.emotes.map((e)=>e.length === 2 || e.length === 1 ? e : "ｱﾎ");
     const base = document.getElementById("base");
@@ -11904,7 +12241,8 @@ async function start(i, skill, code) {
         "💦",
         "💢",
         "❤️"
-    ]);
+    ], bot);
+    globalThis.debugGame = debug;
 }
 function makeEmojiText() {
     const text = new PIXI.Text({
@@ -11950,7 +12288,7 @@ class Game {
         "💦",
         "💢",
         "❤️"
-    ]){
+    ], bot = false){
         this.emojis = emojis;
         this.codeHash = 0;
         this.delete_box = false;
@@ -11973,7 +12311,7 @@ class Game {
         this.socket_side = 0;
         this.gs = new GameSocket(this);
         const { mode, wsBase } = transportConfig();
-        createGameSocket(`${wsBase || `${location.protocol.replace("http", "ws")}${location.host}/ws`}?${code}`, mode).then(([ps, box])=>{
+        const connect = (ps, box)=>{
             this.codeHash = box;
             ps.addEventListener("close", ()=>{
                 if (this.result) {
@@ -11985,7 +12323,10 @@ class Game {
                 }
             });
             this.gs.init(ps, box);
-        }).catch((e)=>{
+        };
+        if (bot || mode === "bot") {
+            connect(new BotSocket(this), Math.floor(Math.random() * 5));
+        } else createGameSocket(`${wsBase || `${location.protocol.replace("http", "ws")}${location.host}/ws`}?${code}`, mode).then(([ps, box])=>connect(ps, box)).catch((e)=>{
             this.start = 2;
             this.delete_box = true;
             this.status(e && e.message === "room-full" ? "そのコードのへやはいっぱいです" : "あいてがたいしゅつしました");
@@ -12133,7 +12474,7 @@ class Game {
         ];
         this.chara(i, custom);
         this.statusTxt = document.getElementById("status");
-        this.status(`コード ${code.substring(1)} であいてをさがしています...`);
+        this.status(bot || mode === "bot" ? "BOTとたいせんします" : `コード ${code.substring(1)} であいてをさがしています...`);
         this.cost(this.me);
         this.base = document.getElementById("base");
         this.on_box = [];
@@ -12849,10 +13190,12 @@ async function pwToImgURL(pw) {
 Object.assign(globalThis, {
     skillSelect,
     run,
+    runBot,
     preview
 });
 export { box_rules as box_rules };
 export { skillSelect as skillSelect };
+export { runBot as runBot };
 export { run as run };
 export { preview as preview };
 export { Game as Game };

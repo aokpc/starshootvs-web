@@ -489,6 +489,8 @@ export class Game {
   on_p: P[];
   box_rules: boxRule;
   delete_box: boolean = false;
+  // 勝敗が決まったら "WIN!" / "Lose..."。切断メッセージで上書きしない
+  result?: string;
   _update?: () => void;
   _shrink?: () => void;
   mouse: { x: number } = { x: 0 };
@@ -515,7 +517,11 @@ export class Game {
     ).then(([ps, box]) => {
       this.codeHash = box;
       ps.addEventListener("close", () => {
-        if (this.start != 2) {
+        if (this.result) {
+          // 勝敗確定後の切断は結果表示を維持する
+          this.status(this.result);
+          if (this.start != 2) this.stop();
+        } else if (this.start != 2) {
           this.stop();
           this.status("かいせんがせつだんされました");
         }
@@ -980,7 +986,7 @@ export class Game {
     });
     this.me.hit = (s, by) => {
       if (s == 1 && this.start == 1 && by && by.enemy == this.me) {
-        this.status("Lose...");
+        this.finish("Lose...");
         this.gs.lose();
         this.stop();
         this.me._anime?.();
@@ -1308,9 +1314,20 @@ export class Game {
     btn.onclick = () => restart();
     this.base.appendChild(btn);
   }
+  finish(result: string) {
+    if (this.result) return;
+    this.result = result;
+    this.status(result);
+  }
   stop(i = 0) {
     try {
-      this.gs._socket.close();
+      const socket = this.gs._socket;
+      if (this.result) {
+        // lose通知が相手に届く前に回線を切らない
+        setTimeout(() => socket.close(), 500);
+      } else {
+        socket.close();
+      }
     } catch { }
     this.start = 2;
     this.delete_box = true;

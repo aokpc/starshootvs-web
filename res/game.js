@@ -9609,7 +9609,7 @@ class GameSocket {
         }
         if (e.lose) {
             this.game.enemy.star.rotation = Math.PI / 2;
-            this.game.status("WIN!");
+            this.game.finish("WIN!");
             this.game.stop();
             this.game.enemy._anime?.();
         }
@@ -9632,7 +9632,7 @@ class GameSocket {
             this.game.on_box[e.boxHit.id].event(e.boxHit, e.on);
         }
         if (e.shotDel) {
-            this.game.enemy.skills[e.shotDel.skillId].shots[e.shotDel.index].remove();
+            this.game.enemy.skills[e.shotDel.skillId]?.shots[e.shotDel.index]?.remove();
         }
         if (e.struct) {
             this.game.setStruct(this.game.enemy, e.struct.type, e.struct.x, e.struct.extra || {}, e.struct.id, e.struct.on);
@@ -11552,6 +11552,7 @@ class Game {
     on_p;
     box_rules;
     delete_box;
+    result;
     _update;
     _shrink;
     mouse;
@@ -11589,7 +11590,10 @@ class Game {
         createGameSocket(`${wsBase || `${location.protocol.replace("http", "ws")}${location.host}/ws`}?${code}`, mode).then(([ps, box])=>{
             this.codeHash = box;
             ps.addEventListener("close", ()=>{
-                if (this.start != 2) {
+                if (this.result) {
+                    this.status(this.result);
+                    if (this.start != 2) this.stop();
+                } else if (this.start != 2) {
                     this.stop();
                     this.status("かいせんがせつだんされました");
                 }
@@ -12015,7 +12019,7 @@ class Game {
         });
         this.me.hit = (s, by)=>{
             if (s == 1 && this.start == 1 && by && by.enemy == this.me) {
-                this.status("Lose...");
+                this.finish("Lose...");
                 this.gs.lose();
                 this.stop();
                 this.me._anime?.();
@@ -12265,9 +12269,19 @@ class Game {
         btn.onclick = ()=>restart();
         this.base.appendChild(btn);
     }
+    finish(result) {
+        if (this.result) return;
+        this.result = result;
+        this.status(result);
+    }
     stop(i = 0) {
         try {
-            this.gs._socket.close();
+            const socket = this.gs._socket;
+            if (this.result) {
+                setTimeout(()=>socket.close(), 500);
+            } else {
+                socket.close();
+            }
         } catch  {}
         this.start = 2;
         this.delete_box = true;

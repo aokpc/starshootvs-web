@@ -131,7 +131,7 @@ export class GameSocket {
     }
     if (e.lose) {
       this.game.enemy.star!.rotation = Math.PI / 2;
-      this.game.status("WIN!");
+      this.game.finish("WIN!");
       this.game.stop();
       this.game.enemy._anime?.();
     }
@@ -155,8 +155,8 @@ export class GameSocket {
       this.game.on_box[e.boxHit.id].event(e.boxHit, e.on);
     }
     if (e.shotDel) {
-      this.game.enemy.skills[e.shotDel.skillId].shots[e.shotDel.index]
-        .remove();
+      this.game.enemy.skills[e.shotDel.skillId]?.shots[e.shotDel.index]
+        ?.remove();
     }
     if (e.struct) {
       this.game.setStruct(

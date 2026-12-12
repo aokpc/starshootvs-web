@@ -212,6 +212,9 @@ function select() {
 }
 */
 function select() {
+  setupAccountDrawer();
+  const menuBtn = document.getElementById("menu-btn");
+  if (menuBtn) menuBtn.style.display = "";
   const stars = [
     "starfish",
     "rabbit",
@@ -566,6 +569,10 @@ async function start(i: number, skill: [number, number, number], code: string) {
   );
   const base = document.getElementById("base")!;
   base.innerHTML = UI;
+  // 対戦中は☰ボタンを隠す
+  const menuBtn = document.getElementById("menu-btn");
+  if (menuBtn) menuBtn.style.display = "none";
+  document.getElementById("drawer")?.classList.remove("open");
   setApp(new PIXI.Application());
   await app.init({
     background: "#000000",

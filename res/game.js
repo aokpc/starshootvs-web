@@ -11535,6 +11535,9 @@ function sleep(t) {
     });
 }
 function select() {
+    setupAccountDrawer();
+    const menuBtn = document.getElementById("menu-btn");
+    if (menuBtn) menuBtn.style.display = "";
     const stars = [
         "starfish",
         "rabbit",
@@ -11813,6 +11816,9 @@ async function start(i, skill, code) {
     const emojis = account.emotes.map((e)=>e.length === 2 || e.length === 1 ? e : "ｱﾎ");
     const base = document.getElementById("base");
     base.innerHTML = UI;
+    const menuBtn = document.getElementById("menu-btn");
+    if (menuBtn) menuBtn.style.display = "none";
+    document.getElementById("drawer")?.classList.remove("open");
     setApp(new PIXI.Application());
     await app.init({
         background: "#000000",

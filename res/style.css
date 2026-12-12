@@ -63,3 +63,44 @@
 .g, #status, #mcostxt, #ecostxt, #vs {
     font-family: "FZ", 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
+
+/* mobile.html: iframe下のキー送信ボタン */
+.mobile-keys {
+    height: calc(100dvh - 149vw);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 2vw;
+    padding: 2vw;
+    background-color: #ccc;
+}
+.mobile-key-row {
+    flex: 1;
+    display: flex;
+    gap: 2vw;
+    min-height: 0;
+}
+.mobile-move-row {
+    flex: 1.4;
+}
+.mobile-move-row .mobile-key {
+    font-size: 14vw;
+}
+.mobile-key {
+    flex: 1;
+    min-width: 0;
+    font-size: 9vw;
+    font-weight: bold;
+    color: #ffda60;
+    background-color: #111;
+    border: 2px solid #555;
+    border-radius: 12px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.mobile-key:active {
+    color: #fff;
+    background-color: #29B6F6;
+}

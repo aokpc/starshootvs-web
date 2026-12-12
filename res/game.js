@@ -9767,7 +9767,7 @@ class Shot {
             }
             if (!this.isme) {
                 for (const element of parent.game.me.structures){
-                    if (element.ishit(x, y, s * 7 / 2)) {
+                    if (element && element.ishit(x, y, s * 7 / 2)) {
                         console.log("hit", x, y, s * 7 / 2);
                         element.onhit(this);
                     }
@@ -12419,7 +12419,7 @@ class Game {
                     cost,
                     count: this.skillcount[n]
                 });
-                star.structures.forEach((e)=>e.onParentSkill(star.skills[on]));
+                star.structures.forEach((e)=>e?.onParentSkill(star.skills[on]));
             }, 100);
             if (this.start) {
                 this.gs.send({
@@ -12531,7 +12531,12 @@ class Game {
                     }
                 });
             }
-            star.structures[id] = new Structure(structs[type], id, this.me, this.enemy, this, x, extra);
+            const structId = id;
+            const structX = x;
+            star.structures[structId] = undefined;
+            setTimeout(()=>{
+                star.structures[structId] = new Structure(structs[type], structId, this.me, this.enemy, this, structX, extra);
+            }, on - Date.now());
         } else if (on && x) {
             const late = on - Date.now() > 0 ? on - Date.now() : 0;
             setTimeout(()=>{
@@ -12669,7 +12674,7 @@ class Game {
             star._move?.();
             star._cost?.();
             star._anime?.();
-            star.structures.forEach((e)=>e.remove());
+            star.structures.forEach((e)=>e?.remove());
             Object.values(star.skills).forEach((e)=>e.remove());
         }
         bgm.pause();

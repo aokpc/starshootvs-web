@@ -1209,7 +1209,7 @@ export class Game {
             count: this.skillcount[n as (0 | 1 | 2)],
           },
         );
-        star.structures.forEach((e) => e.onParentSkill(star.skills[on!]));
+        star.structures.forEach((e) => e?.onParentSkill(star.skills[on!]));
       }, network_delay);
       if (this.start) {
         this.gs.send({
@@ -1346,15 +1346,21 @@ export class Game {
           },
         });
       }
-      star.structures[id] = new Structure(
-        structs[type],
-        id,
-        this.me,
-        this.enemy,
-        this,
-        x,
-        extra,
-      );
+      // 相手画面と同じ時刻(on)に出現させる
+      const structId = id;
+      const structX = x;
+      star.structures[structId] = undefined as any;
+      setTimeout(() => {
+        star.structures[structId] = new Structure(
+          structs[type],
+          structId,
+          this.me,
+          this.enemy,
+          this,
+          structX,
+          extra,
+        );
+      }, on - Date.now());
     } else if (on && x) {
       const late = (on - Date.now()) > 0 ? (on - Date.now()) : 0;
       setTimeout(() => {
@@ -1524,7 +1530,7 @@ export class Game {
       star._move?.();
       star._cost?.();
       star._anime?.();
-      star.structures.forEach((e) => e.remove());
+      star.structures.forEach((e) => e?.remove());
       Object.values(star.skills).forEach((e) => e.remove());
     }
     bgm.pause();

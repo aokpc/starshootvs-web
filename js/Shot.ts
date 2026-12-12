@@ -116,7 +116,7 @@ export class Shot {
       if (!this.isme) {
         // structure...
         for (const element of parent.game.me.structures) {
-          if (element.ishit(x, y, s * 7 / 2)) {
+          if (element && element.ishit(x, y, s * 7 / 2)) {
             console.log("hit", x, y, s * 7 / 2);
             element.onhit(this);
           }

@@ -82,10 +82,16 @@
             font-size: 22px;
         }
 
-        .players img {
+        .players img,
+        .players canvas {
             width: 72px;
             height: 72px;
             image-rendering: pixelated;
+        }
+
+        /* 負けた側は90度回転して倒れる */
+        .loser {
+            transform: rotate(90deg);
         }
 
         .enemy {
@@ -130,7 +136,35 @@
         const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
             "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
         }[c]));
-        const img = (i) => stars[i] ? `<img src="/img/${stars[i]}1.png" alt="">` : "";
+        // カスタムせいじんのコードを16x16のドット絵にデコードする (js/star_code.ts と同じ)
+        const decodeSkin = (code) => {
+            const hex = code.replace(/z/g, "00000000").replace(/y/g, "0000").replace(/x/g, "00")
+                .replace(/Z/g, "ffffffff").replace(/Y/g, "ffff").replace(/X/g, "ff");
+            let bits = "";
+            for (const c of hex) bits += (parseInt(c, 16) || 0).toString(2).padStart(4, "0");
+            if ((bits.match(/1/g) || []).length <= 32) bits = "1".repeat(256);
+            return bits;
+        };
+        const drawCustom = (canvas, frame) => {
+            const codes = canvas.dataset.code.split("+");
+            const bits = decodeSkin(codes[frame % codes.length]);
+            const ctx = canvas.getContext("2d");
+            ctx.clearRect(0, 0, 16, 16);
+            ctx.fillStyle = canvas.dataset.color;
+            for (let j = 0; j < 16; j++) {
+                for (let i = 0; i < 16; i++) {
+                    if (bits[j * 16 + i] === "1") ctx.fillRect(i, j, 1, 1);
+                }
+            }
+        };
+        // customがあればカスタムせいじん、なければキャラ画像。負けた側は90度回転
+        const img = (i, custom, color, loser) => {
+            const cls = loser ? ' class="loser"' : "";
+            if (custom && custom.split("+").length === 2) {
+                return `<canvas${cls} width="16" height="16" data-code="${esc(custom)}" data-color="${color}"></canvas>`;
+            }
+            return stars[i] ? `<img${cls} src="/img/${stars[i]}1.png" alt="">` : "";
+        };
         const mmss = (sec) => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
         const list = document.getElementById("list");
         if (!account.log.length) {
@@ -150,13 +184,19 @@
                     <span>試合日時 : ${d.toLocaleString("ja-JP")}</span>
                 </div>
                 <div class="players">
-                    <span>${esc(e.myName)}</span>${img(e.myChara)}${img(e.enemyChara)}
+                    <span>${esc(e.myName)}</span>${img(e.myChara, e.myCustom, "#29B6F6", e.result === "lose")}${img(e.enemyChara, e.enemyCustom, "#EF5350", e.result === "win")}
                     <span class="enemy">${esc(e.enemyName)}</span>
                 </div>
                 ${e.finishSkill ? `<div class="finish">決まり手<br><b>${esc(e.finishSkill)}</b></div>` : ""}
             </div>`;
             list.appendChild(card);
         }
+        // カスタムせいじんを描画し、2枚を1秒ごとに切り替える
+        let frame = 0;
+        const drawAll = () => document.querySelectorAll("canvas[data-code]")
+            .forEach((c) => drawCustom(c, frame));
+        drawAll();
+        setInterval(() => { frame++; drawAll(); }, 1000);
     </script>
 </body>
 

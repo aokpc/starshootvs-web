@@ -251,40 +251,84 @@ function select() {
   });
 }
 
-// 名前・部屋コード・エモート・カスタムコード入力と戦績表示。
-// 入力値はアカウント (localStorage) から復元し、変更のたびに保存する。
-function setupRunArea() {
-  const kakin = (window as any).kakin;
-  document.getElementById("run")!.innerHTML =
-    `<p style="text-align:center;font-size:24px;">${account.wins}勝 ${account.losses}敗 ` +
-    `<a href="/battlelog.html" style="color:#ffda60;">バトルきろく</a></p>` +
-    '<input style="margin:10px 0 10px 0;" class="input" id="name" placeholder="なまえ" type="text">' +
-    '<input style="margin:10px 0 10px 0;" class="input" id="id" placeholder="ルーム ID" type="text">' +
-    '<input style="margin:10px 0 10px 0;" class="input" id="emoji" placeholder="エモート(4つを+区切り)" type="text">' +
-    (kakin
-      ? '<input style="margin:10px 0 10px 0;" class="input" id="custom" placeholder="カスタムせいじん(<Skin1>+<Skin2>)" type="text">' +
-        '<button type="button" onclick="preview()" style="margin:10px 0 10px 0;" class="run">カスタムせいじんのプレビュー</button>'
-      : "") +
-    '<button type="button" onclick="run()" style="margin:10px 0 10px 0;" class="run">▶︎あそぶ</button>';
+// 戦績・名前・エモート・カスタムコードは右上の3本線ボタンから
+// 右にスライドインするドロワーに収納する。
+function setupAccountDrawer() {
+  const summary = document.getElementById("account-summary");
+  if (summary) {
+    summary.innerText = `${account.wins}勝 ${account.losses}敗`;
+    return;
+  }
+  const style = document.createElement("style");
+  style.textContent = `
+    #menu-btn { position: fixed; top: 8px; right: 8px; z-index: 10001;
+      background-color: #000; color: #ffda60; border: 2px solid #ffda60;
+      font-size: 28px; line-height: 1; padding: 6px 12px; cursor: pointer; }
+    #drawer { position: fixed; top: 0; right: 0; z-index: 10000;
+      width: min(340px, 85vw); height: 100vh; box-sizing: border-box;
+      background-color: #111; border-left: 2px solid #ffda60;
+      padding: 64px 16px 16px; transform: translateX(100%);
+      transition: transform 0.25s ease; overflow-y: auto; }
+    #drawer.open { transform: translateX(0); }
+    #drawer .input, #drawer .run { font-size: 22px; }
+    #drawer label { display: block; margin-top: 16px; font-size: 18px; }
+  `;
+  document.head.appendChild(style);
+  const btn = document.createElement("button");
+  btn.id = "menu-btn";
+  btn.type = "button";
+  btn.innerText = "☰";
+  btn.setAttribute("aria-label", "詳細");
+  const drawer = document.createElement("div");
+  drawer.id = "drawer";
+  drawer.innerHTML =
+    `<p id="account-summary" style="text-align:center;font-size:26px;margin:0;">` +
+    `${account.wins}勝 ${account.losses}敗</p>` +
+    '<p style="text-align:center;font-size:24px;margin:8px 0;">' +
+    '<a href="/battlelog.html" style="color:#ffda60;">バトルきろく</a></p>' +
+    '<label>なまえ<input class="input" id="name" placeholder="なまえ" type="text"></label>' +
+    '<label>エモート<input class="input" id="emoji" placeholder="エモート(4つを+区切り)" type="text"></label>' +
+    '<label>カスタムコード<input class="input" id="custom" placeholder="カスタムせいじん(<Skin1>+<Skin2>)" type="text"></label>' +
+    ((window as any).kakin
+      ? '<button type="button" onclick="preview()" style="margin:16px 0 10px 0;" class="run">カスタムせいじんのプレビュー</button>'
+      : "");
+  document.body.append(btn, drawer);
+  btn.onclick = () => drawer.classList.toggle("open");
+  document.addEventListener("click", (e) => {
+    if (
+      drawer.classList.contains("open") &&
+      !drawer.contains(e.target as Node) && e.target !== btn
+    ) {
+      drawer.classList.remove("open");
+    }
+  });
   const name = document.getElementById("name") as HTMLInputElement;
-  const id = document.getElementById("id") as HTMLInputElement;
   const emoji = document.getElementById("emoji") as HTMLInputElement;
-  const custom = document.getElementById("custom") as HTMLInputElement | null;
+  const custom = document.getElementById("custom") as HTMLInputElement;
   name.value = account.name;
-  id.value = url.searchParams.get("code") || account.roomCode;
   emoji.value = account.emotes.join("+");
-  if (custom) custom.value = account.customCode;
+  custom.value = account.customCode;
   const save = () => {
     account.name = name.value;
-    account.roomCode = id.value;
     const emotes = emoji.value.split("+").filter((e) => e);
     if (emotes.length) account.emotes = emotes;
-    if (custom) account.customCode = custom.value;
+    account.customCode = custom.value;
     saveAccount(account);
   };
-  [name, id, emoji, custom].forEach((el) =>
-    el?.addEventListener("change", save)
-  );
+  [name, emoji, custom].forEach((el) => el.addEventListener("change", save));
+}
+
+function setupRunArea() {
+  setupAccountDrawer();
+  document.getElementById("run")!.innerHTML =
+    '<input style="margin:10px 0 10px 0;" class="input" id="id" placeholder="ルーム ID" type="text">' +
+    '<button type="button" onclick="run()" style="margin:10px 0 10px 0;" class="run">▶︎あそぶ</button>';
+  const id = document.getElementById("id") as HTMLInputElement;
+  id.value = url.searchParams.get("code") || account.roomCode;
+  id.addEventListener("change", () => {
+    account.roomCode = id.value;
+    saveAccount(account);
+  });
 }
 
 export function skillSelect(i: number) {
@@ -493,6 +537,7 @@ export async function run() {
   start(chara, skill, code);
 }
 export async function preview() {
+  document.getElementById("drawer")?.classList.remove("open");
   document.getElementById("preview")!.innerHTML = "";
   const custom = document.getElementById("custom")
     ? (document.getElementById("custom") as HTMLInputElement).value.split(

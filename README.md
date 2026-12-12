@@ -36,7 +36,10 @@ deno task run   # http://localhost:4301/
   `/rooms` `/online` の取得先は `?api=https://example.com` で指定でき、
   省略時はws指定から導出される
   （`window.ST_TRANSPORT` / `ST_WS_URL` / `ST_API_URL` でも可）。
-- `/dev` `/devtool` `/tsc` は接続元がローカルのときだけ有効。
+- `/dev` `/devtool` `/tsc` は接続元がローカルのときだけ有効
+  （`dev.html` / `devtool.html` への直接アクセスも同じ規制）。
+  環境変数 `ST_NO_DEV=1` でこれらを完全に消せる
+  （ローカルからでも404。Render用Dockerfileでは設定済み）。
 - 部屋は2人まで。片方が切断すると部屋は削除され、相手に通知される。
 
 ## テスト

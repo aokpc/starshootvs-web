@@ -14,10 +14,18 @@ const PATH = import.meta.dirname ? import.meta.dirname + "/" : "./";
 const WS_pair: Record<string, GameSocket> = {};
 const onlines: Record<string, number> = {};
 const NO_BUNDLE = Deno.env.get("ST_NO_BUNDLE") === "1";
+// ST_NO_DEV=1 でIP規制ページ(/dev, /devtool, /tsc)を完全に消す。
+// ローカルからのアクセスでも存在しない(404)扱いになる。
+const NO_DEV = Deno.env.get("ST_NO_DEV") === "1";
 
 function isLocal(conn: Deno.ServeHandlerInfo<Deno.NetAddr>): boolean {
   const host = conn.remoteAddr.hostname;
   return host === "127.0.0.1" || host === "::1" || host === "localhost";
+}
+
+// IP規制ページが見えるか。ST_NO_DEV=1 なら誰にも見えない。
+function devVisible(conn: Deno.ServeHandlerInfo<Deno.NetAddr>): boolean {
+  return !NO_DEV && isLocal(conn);
 }
 
 function respond(
@@ -77,7 +85,7 @@ export async function handler(
         "no-cache",
       );
     case "dev":
-      if (!isLocal(conn)) {
+      if (!devVisible(conn)) {
         break;
       }
       return respond(
@@ -87,7 +95,7 @@ export async function handler(
         "no-cache",
       );
     case "devtool":
-      if (!isLocal(conn)) {
+      if (!devVisible(conn)) {
         break;
       }
       return respond(
@@ -99,7 +107,7 @@ export async function handler(
     case "ws":
       return ws(request, url);
     case "tsc":
-      if (!isLocal(conn)) {
+      if (!devVisible(conn)) {
         break;
       }
       return tsc();
@@ -137,6 +145,16 @@ export async function handler(
     const pathname = decodeURIComponent(url.pathname);
     if (pathname.includes("..") || pathname.includes("\\")) {
       throw new Error("bad path");
+    }
+    // dev.html/devtool.html の直接アクセスもIP規制の対象にする
+    // (/dev 経由でなくても静的配信で素通りできてしまうため)
+    const normalized = "/" +
+      pathname.split("/").filter((s) => s !== "" && s !== ".").join("/");
+    if (
+      (normalized === "/dev.html" || normalized === "/devtool.html") &&
+      !devVisible(conn)
+    ) {
+      throw new Error("not found");
     }
     let mimeType = "text/html";
     let cache = "no-cache";

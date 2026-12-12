@@ -17,7 +17,7 @@
 
 import type { Game } from "./game.ts";
 import type { GameTransport } from "./P2PSocket.ts";
-import { skillById } from "./skill.ts";
+import { chara_list, skillById } from "./skill.ts";
 import { box_speeds } from "./state.ts";
 import { every } from "./tick.ts";
 import type { GameEvent } from "./types.ts";
@@ -63,8 +63,15 @@ export class BotSocket extends EventTarget implements GameTransport {
 
   constructor(private game: Game, options: BotOptions = {}) {
     super();
-    this.chara = options.chara ?? 1; // ウサギせいじん
-    this.skillSelect = options.skillSelect ?? [3, 4, 5];
+    // キャラはランダム、技は各スロットの1番上のもの
+    this.chara = options.chara ??
+      Math.floor(Math.random() * chara_list.length);
+    const def = chara_list[this.chara];
+    this.skillSelect = options.skillSelect ?? [
+      def.skill1[0] ?? chara_list[0].skill1[0],
+      def.skill2[0] ?? chara_list[0].skill2[0],
+      def.skill3[0] ?? chara_list[0].skill3[0],
+    ];
     this.botName = options.name ?? "BOT";
     this.skills = this.skillSelect.map((id) => skillById(id));
     // GameSocket.init がリスナーを張った後に名乗りを上げる
@@ -160,21 +167,29 @@ export class BotSocket extends EventTarget implements GameTransport {
 
   private canFire(n: number): boolean {
     if (Date.now() < this.cooldownUntil[n]) return false;
-    if (this.cost < this.skills[n].cost * 100) return false;
+    if (this.skills[n].X) {
+      if (this.cost < 100) return false;
+    } else if (this.cost < this.skills[n].cost * 100) return false;
     if (n === 1 && this.p < this.skills[1].p) return false;
     if (n === 2 && this.p < this.skills[1].p + this.skills[2].p) return false;
     return true;
   }
 
   private fire(n: number) {
-    this.cost -= this.skills[n].cost * 100;
+    let extraCost = 0;
+    if (this.skills[n].X) {
+      extraCost = Math.floor(this.cost / 100);
+      this.cost -= extraCost * 100;
+    } else {
+      this.cost -= this.skills[n].cost * 100;
+    }
     this.cooldownUntil[n] = Date.now() + SKILL_DELAY;
     this.skillcount[n]++;
     this.emit({
       skillBegin: {
         target: n,
         on: Date.now() + 100,
-        extra: { cost: 0, count: this.skillcount[n], y: this.y },
+        extra: { cost: extraCost, count: this.skillcount[n], y: this.y },
       },
       set: { cost: this.cost },
     });

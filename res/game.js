@@ -9751,11 +9751,12 @@ class BotSocket extends EventTarget {
         this.handledShots = new WeakSet();
         this.shotPrev = new WeakMap();
         this.drillHits = new WeakMap();
-        this.chara = options.chara ?? 1;
+        this.chara = options.chara ?? Math.floor(Math.random() * chara_list.length);
+        const def = chara_list[this.chara];
         this.skillSelect = options.skillSelect ?? [
-            3,
-            4,
-            5
+            def.skill1[0] ?? chara_list[0].skill1[0],
+            def.skill2[0] ?? chara_list[0].skill2[0],
+            def.skill3[0] ?? chara_list[0].skill3[0]
         ];
         this.botName = options.name ?? "BOT";
         this.skills = this.skillSelect.map((id)=>skillById(id));
@@ -9853,13 +9854,21 @@ class BotSocket extends EventTarget {
     }
     canFire(n) {
         if (Date.now() < this.cooldownUntil[n]) return false;
-        if (this.cost < this.skills[n].cost * 100) return false;
+        if (this.skills[n].X) {
+            if (this.cost < 100) return false;
+        } else if (this.cost < this.skills[n].cost * 100) return false;
         if (n === 1 && this.p < this.skills[1].p) return false;
         if (n === 2 && this.p < this.skills[1].p + this.skills[2].p) return false;
         return true;
     }
     fire(n) {
-        this.cost -= this.skills[n].cost * 100;
+        let extraCost = 0;
+        if (this.skills[n].X) {
+            extraCost = Math.floor(this.cost / 100);
+            this.cost -= extraCost * 100;
+        } else {
+            this.cost -= this.skills[n].cost * 100;
+        }
         this.cooldownUntil[n] = Date.now() + SKILL_DELAY;
         this.skillcount[n]++;
         this.emit({
@@ -9867,7 +9876,7 @@ class BotSocket extends EventTarget {
                 target: n,
                 on: Date.now() + 100,
                 extra: {
-                    cost: 0,
+                    cost: extraCost,
                     count: this.skillcount[n],
                     y: this.y
                 }

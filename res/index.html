@@ -4,6 +4,7 @@
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     <title>Star shoot</title>
+    <link rel="icon" href="/img/p.png">
 </head>
 
 <body>
@@ -19,8 +20,6 @@
             font-family: "FZ", 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             color: #ffda60;
             touch-action: manipulation;
-            user-select: none;
-            -webkit-user-select: none;
         }
 
         .run,
@@ -32,7 +31,6 @@
             font-size: 30px;
             width: 100%;
             border-color: #fff;
-            user-select: text;
         }
 
         select {
@@ -79,7 +77,20 @@
             width: 30px;
             height: 30px;
         }
+        .hover {
+            position: fixed;
+            top: 0px;
+            left: 0px;
+            width: 100px;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 9999;
+            display: none;
+        }
+        .hover.display {
+            display: block;
+        }
     </style>
+    <div class="hover"></div>
     <div style="width:99.5%;height:100vh;" id="base">
         <h1 style="text-align: center;"><img style="width: 500px;" src="/img/shiny_logo.gif" alt="">
         </h1>
@@ -88,6 +99,7 @@
         </h1>
         <div id="select">
         </div>
+        <div id="desc"></div>
         <h1 style="text-align: center;font-size: 30px;">
             スキルをせんたく
         </h1>
@@ -102,10 +114,7 @@
         <p id="ver"></p>
     </div>
     <script src="./pixi.js"></script>
-    <script>
-        //eval("!function(){let a=Date.now();setInterval(()=>{debugger;if(Date.now()-2000>a){location.reload()};a=Date.now();},100)}()");
-    </script>
-    <script src="./game.js"></script>
+    <script type="module" src="./game.js"></script>
 </body>
 
 </html>

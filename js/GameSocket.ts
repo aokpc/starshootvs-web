@@ -1,10 +1,17 @@
-import { Game } from "./game.ts";
-import { p_skill, load_skill } from "./skill.ts";
-import type { GameEvent, St, Star, SkillBegin, ShotDel, BoxHit } from "./types.ts";
+import type { Game } from "./game.ts";
+import { load_skill, p_skill } from "./skill.ts";
+import type {
+  BoxHit,
+  GameEvent,
+  ShotDel,
+  SkillBegin,
+  St,
+  Star,
+} from "./types.ts";
 import { P2PSocket } from "./P2PSocket.ts";
 
 export class GameSocket {
-  public socket?: P2PSocket
+  public socket?: P2PSocket;
   constructor(public game: Game) {
   }
 
@@ -20,10 +27,10 @@ export class GameSocket {
     if (socket.isOfferer) {
       setTimeout(() => {
         const start = Date.now() + 1000;
-        this.send({ start })
+        this.send({ start });
         setTimeout(() => {
           this.game.init();
-        }, start - Date.now())
+        }, start - Date.now());
       }, 1000);
     }
   }
@@ -34,7 +41,25 @@ export class GameSocket {
     return this.socket;
   }
   send(data: Omit<GameEvent, "on">) {
-    this._socket.send(({ ...data, on: Date.now() }));
+    // 時刻は相手の時計に変換して送る。受信側は自分の時計でそのまま比較できる。
+    const out: GameEvent = { ...data, on: this._socket.toPeerTime(Date.now()) };
+    if (out.start !== undefined) out.start = this._socket.toPeerTime(out.start);
+    if (out.skillBegin) {
+      out.skillBegin = {
+        ...out.skillBegin,
+        on: this._socket.toPeerTime(out.skillBegin.on),
+      };
+    }
+    if (out.struct?.on !== undefined) {
+      out.struct = { ...out.struct, on: this._socket.toPeerTime(out.struct.on) };
+    }
+    if (out.skillstruct?.on !== undefined) {
+      out.skillstruct = {
+        ...out.skillstruct,
+        on: this._socket.toPeerTime(out.skillstruct.on),
+      };
+    }
+    this._socket.send(out);
   }
   st(k: (keyof St)[]) {
     const data: Partial<St> = {};
@@ -63,12 +88,12 @@ export class GameSocket {
     this.send({ boxHit });
   }
   event(e: GameEvent) {
-    console.log("event", e);
+    console.log(Date.now(), "event", e);
     const late = Date.now() - (e.on || 0);
     if (e.start) {
       setTimeout(() => {
         this.game.init();
-      }, e.start - Date.now())
+      }, e.start - Date.now());
     }
     if (e.st) {
       if (typeof e.st.y !== "undefined") {
@@ -89,7 +114,7 @@ export class GameSocket {
       if (typeof e.st.position !== "undefined") {
         this.game.enemy.st.position = e.st.position +
           this.game.enemy.st.d *
-          this.game.enemy.st.speed / 100 * late;
+            this.game.enemy.st.speed / 1000 * late;
       }
       if (typeof e.st.p !== "undefined") {
         this.game.enemy.st.p = e.st.p;
@@ -101,14 +126,14 @@ export class GameSocket {
         this.game.enemy,
         e.skillBegin.target,
         e.skillBegin.on,
-        e.skillBegin.extra
+        e.skillBegin.extra,
       );
     }
     if (e.lose) {
       this.game.enemy.star!.rotation = Math.PI / 2;
       this.game.status("WIN!");
       this.game.stop();
-      clearInterval(this.game.enemy._anime);
+      this.game.enemy._anime?.();
     }
     if (typeof e.set !== "undefined") {
       if (typeof e.set.cost !== "undefined") {
@@ -134,13 +159,31 @@ export class GameSocket {
         .remove();
     }
     if (e.struct) {
-      this.game.setStruct(this.game.enemy, e.struct.type, e.struct.x, e.struct.extra || {}, e.struct.id, e.struct.on)
+      this.game.setStruct(
+        this.game.enemy,
+        e.struct.type,
+        e.struct.x,
+        e.struct.extra || {},
+        e.struct.id,
+        e.struct.on,
+      );
     }
     if (e.rmstruct) {
       this.game.enemy.structures[e.rmstruct.id].remove();
     }
     if (e.skillstruct) {
-      this.game.structSkillBegin(this.game.enemy.structures[e.skillstruct.id], e.skillstruct.skillid, e.skillstruct.on, e.skillstruct.extra)
+      this.game.structSkillBegin(
+        this.game.enemy.structures[e.skillstruct.id],
+        e.skillstruct.skillid,
+        e.skillstruct.on,
+        e.skillstruct.extra,
+      );
+    }
+    if (e.emoji) {
+      this.game.emojiBegin(
+        this.game.enemy,
+        e.emoji,
+      )
     }
   }
 }

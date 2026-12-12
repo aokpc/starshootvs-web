@@ -1,62 +1,110 @@
+import { bundle } from "https://deno.land/x/emit@0.40.0/mod.ts";
 type ModeSocket = {
-  socket: WebSocket
-  g_mode: number
-}
+  socket: WebSocket;
+  g_mode: number;
+};
 type GameSocket = {
-  0?: ModeSocket
-  1?: ModeSocket
-  status: string
-}
+  0?: ModeSocket;
+  1?: ModeSocket;
+  status: string;
+};
 
-let ver = Date.now()
-const PATH = "./";
+let ver = Date.now();
+const PATH = import.meta.dirname ? import.meta.dirname + "/" : "./";
 const WS_pair: Record<string, GameSocket> = {};
 const onlines: Record<string, number> = {};
-export async function handler(request: Request, conn: Deno.ServeHandlerInfo<Deno.NetAddr>) {
+const NO_BUNDLE = Deno.env.get("ST_NO_BUNDLE") === "1";
+
+function isLocal(conn: Deno.ServeHandlerInfo<Deno.NetAddr>): boolean {
+  const host = conn.remoteAddr.hostname;
+  return host === "127.0.0.1" || host === "::1" || host === "localhost";
+}
+
+function respond(
+  request: Request,
+  body: BodyInit,
+  contentType: string,
+  cacheControl?: string,
+): Response {
+  const headers: Record<string, string> = { "content-type": contentType };
+  if (cacheControl) headers["Cache-Control"] = cacheControl;
+  const compressible = /^(text\/|application\/(javascript|json))/.test(
+    contentType,
+  );
+  if (
+    compressible &&
+    (request.headers.get("accept-encoding") || "").includes("gzip")
+  ) {
+    headers["Content-Encoding"] = "gzip";
+    headers["Vary"] = "Accept-Encoding";
+    const stream = new Response(body).body!.pipeThrough(
+      new CompressionStream("gzip"),
+    );
+    return new Response(stream, { headers });
+  }
+  return new Response(body, { headers });
+}
+
+export async function handler(
+  request: Request,
+  conn: Deno.ServeHandlerInfo<Deno.NetAddr>,
+) {
   const url = new URL(request.url);
 
   switch (url.pathname.split("/")[1]) {
     case "":
-      return new Response(await Deno.readTextFile(PATH + "res/index.html"), {
-        headers: { "content-type": "text/html" },
-      });
+      return respond(
+        request,
+        await Deno.readTextFile(PATH + "res/index.html"),
+        "text/html",
+        "no-cache",
+      );
     case "mobile":
-      return new Response(await Deno.readTextFile(PATH + "res/mobile.html"), {
-        headers: { "content-type": "text/html" },
-      });
+      return respond(
+        request,
+        await Deno.readTextFile(PATH + "res/mobile.html"),
+        "text/html",
+        "no-cache",
+      );
     case "premium":
-      return new Response(
+      return respond(
+        request,
         (await Deno.readTextFile(PATH + "res/index.html")).replace(
-          "<script>",
-          "<script>window.kakin=1;",
+          '<script src="./pixi.js">',
+          '<script>window.kakin=1;</script><script src="./pixi.js">',
         ),
-        { headers: { "content-type": "text/html" } },
+        "text/html",
+        "no-cache",
       );
     case "dev":
-      if (request.headers.get("host") !== "localhost:4301") {
-        break
+      if (!isLocal(conn)) {
+        break;
       }
-      return new Response(
-        (await Deno.readTextFile(PATH + "res/dev.html")),
-        { headers: { "content-type": "text/html" } },
+      return respond(
+        request,
+        await Deno.readTextFile(PATH + "res/dev.html"),
+        "text/html",
+        "no-cache",
       );
     case "devtool":
-      if (request.headers.get("host") !== "localhost:4301") {
-        break
+      if (!isLocal(conn)) {
+        break;
       }
-      return new Response(
-        (await Deno.readTextFile(PATH + "res/devtool.html")),
-        { headers: { "content-type": "text/html" } },
+      return respond(
+        request,
+        await Deno.readTextFile(PATH + "res/devtool.html"),
+        "text/html",
+        "no-cache",
       );
     case "ws":
       return ws(request, url);
     case "tsc":
-      if (request.headers.get("host") !== "localhost:4301") {
-        break
+      if (!isLocal(conn)) {
+        break;
       }
-      return tsc()
+      return tsc();
     case "ver":
-      return new Response(ver + "")
+      return new Response(ver + "");
     // deno-lint-ignore no-case-declarations
     case "rooms":
       const a: Record<string, string> = {};
@@ -64,23 +112,25 @@ export async function handler(request: Request, conn: Deno.ServeHandlerInfo<Deno
         const e = WS_pair[k];
         a[k] = e.status;
       }
-      return new Response(JSON.stringify(a), {
-        headers: { "content-type": "application/json" },
-      });
+      return respond(request, JSON.stringify(a), "application/json");
     case "online":
-      onlines[conn.remoteAddr.hostname] = Date.now()
+      onlines[conn.remoteAddr.hostname] = Date.now();
       for (const k in onlines) {
         if (onlines[k] < Date.now() - 1000 * 60 * 1.5) {
-          delete onlines[k]
+          delete onlines[k];
         }
       }
-      return new Response((Object.keys(onlines).length + ""));
+      return new Response(Object.keys(onlines).length + "");
     default:
       break;
   }
   try {
+    const pathname = decodeURIComponent(url.pathname);
+    if (pathname.includes("..") || pathname.includes("\\")) {
+      throw new Error("bad path");
+    }
     let mimeType = "text/html";
-    let cache = {}
+    let cache = "no-cache";
     switch (url.pathname.split(".")[url.pathname.split(".").length - 1]) {
       case "html":
         mimeType = "text/html";
@@ -90,33 +140,49 @@ export async function handler(request: Request, conn: Deno.ServeHandlerInfo<Deno
         break;
       case "svg":
         mimeType = "image/svg+xml";
+        cache = "max-age=604800";
         break;
       case "png":
-        cache = { "Cache-Control": "max-age=604800" }
+        cache = "max-age=604800";
         mimeType = "image/png";
         break;
       case "gif":
-        cache = { "Cache-Control": "max-age=604800" }
+        cache = "max-age=604800";
         mimeType = "image/gif";
         break;
       case "css":
         mimeType = "text/css";
         break;
       case "m4a":
-        mimeType = "audio/mpeg";
+        cache = "max-age=604800";
+        mimeType = "audio/mp4";
+        break;
+      case "otf":
+        cache = "max-age=604800";
+        mimeType = "font/otf";
+        break;
+      case "ico":
+        cache = "max-age=604800";
+        mimeType = "image/x-icon";
         break;
       default:
         break;
     }
-    return new Response((await Deno.readFile(PATH + "res" + url.pathname)), {
-      headers: { "content-type": mimeType, ...cache },
-    });
+    return respond(
+      request,
+      await Deno.readFile(PATH + "res" + pathname),
+      mimeType,
+      cache,
+    );
   } catch (_e) {
-    _e
+    _e;
   }
   return new Response("⭐︎Not Found⭐︎", {
-    headers: { "content-type": "text/html;charset=utf-8;", "deno-status": "error" },
-    status: 404
+    headers: {
+      "content-type": "text/html;charset=utf-8;",
+      "deno-status": "error",
+    },
+    status: 404,
   });
 }
 
@@ -127,42 +193,67 @@ function ws(request: Request, url: URL) {
   }
   const { socket, response } = Deno.upgradeWebSocket(request);
   const key = url.search.substring(1);
-  console.log("WS [open] :", key)
+  console.log("WS [open] :", key);
 
-  const msocket: ModeSocket = { socket, g_mode: 0 }
+  const existing = WS_pair[key];
+  if (
+    existing && existing[0] && existing[0].socket.readyState === 1 &&
+    existing[1] && existing[1].socket.readyState === 1
+  ) {
+    // 満室: 3人目で既存のペアを上書きしない
+    socket.onopen = () => {
+      try {
+        socket.send(JSON.stringify({ type: "room-full" }));
+      } catch (_e) { /* ignore */ }
+      socket.close(1008, "room full");
+    };
+    return response;
+  }
+
+  const msocket: ModeSocket = { socket, g_mode: 0 };
 
   msocket.socket.onmessage = (event) => {
+    const pair = WS_pair[key];
+    if (!pair) return;
     try {
-      WS_pair[key][msocket.g_mode ? 0 : 1]?.socket?.send(event.data);
+      pair[msocket.g_mode ? 0 : 1]?.socket?.send(event.data);
     } catch (_e) {
-      try {
-        delete WS_pair[key];
-        socket.close();
-      } catch (_e) {
-        _e
-      }
+      // 相手が既に切れている場合は切断処理(onclose)に任せる
     }
   };
   socket.onclose = () => {
-    console.log("WS [close]:", key)
+    console.log("WS [close]:", key);
+    const pair = WS_pair[key];
+    if (!pair) return;
+    // 自分が登録されているペアだけを片付ける
+    if (pair[0] !== msocket && pair[1] !== msocket) return;
     delete WS_pair[key];
+    const peer = pair[msocket.g_mode ? 0 : 1];
+    if (peer && peer.socket.readyState === 1) {
+      try {
+        peer.socket.send(JSON.stringify({ type: "peer-left" }));
+      } catch (_e) { /* ignore */ }
+      peer.socket.close(1000, "peer left");
+    }
   };
 
-  if (WS_pair[key] && WS_pair[key][0] && WS_pair[key][0].socket.readyState === 1) {
+  if (
+    existing && existing[0] && existing[0].socket.readyState === 1
+  ) {
     msocket.g_mode = 1;
-    WS_pair[key][1] = msocket;
+    existing[1] = msocket;
     socket.onopen = () => {
       const box = Math.floor(Math.random() * 5);
-      console.log("WS [start]:", key, box)
-      WS_pair[key].status = "start";
-      WS_pair[key][0]?.socket.send(JSON.stringify({ side: 0, box }));
+      console.log("WS [start]:", key, box);
+      existing.status = "start";
+      existing[0]?.socket.send(JSON.stringify({ side: 0, box }));
       socket.send(JSON.stringify({ side: 1, box }));
     };
   } else {
-    const g: GameSocket = { status: "open" }
+    const g: GameSocket = { status: "open" };
     WS_pair[key] = g;
     msocket.g_mode = 0;
-    WS_pair[key][0] = msocket;
+    g[0] = msocket;
     socket.onopen = () => {
     };
   }
@@ -171,9 +262,23 @@ function ws(request: Request, url: URL) {
 }
 
 async function tsc() {
-  return new Response()
+  const pixiPath = PATH + "js/pixi.ts";
+  const original = await Deno.readTextFile(pixiPath);
+  try {
+    await Deno.writeTextFile(pixiPath, "export const PIXI = (globalThis as any).PIXI");
+    const { code } = await bundle(PATH + "js/game.ts");
+    // game.js は type="module" で読むので、バンドル結果をそのまま書く
+    await Deno.writeTextFile(PATH + "res/game.js", code);
+    ver = Date.now();
+  } finally {
+    await Deno.writeTextFile(pixiPath, original);
+  }
+  return new Response();
 }
 
-await tsc()
+if (!NO_BUNDLE) {
+  await tsc();
+}
 
-Deno.serve(handler);
+const port = Number(Deno.env.get("ST_PORT") || (NO_BUNDLE ? 8000 : 4301));
+Deno.serve({ port, hostname: "0.0.0.0" }, handler);

@@ -1,16 +1,17 @@
 import { PIXI } from "./pixi.ts";
-import { pstar, parse, app, p_speed, psize } from "./game.ts";
+import { app, p_speed, parse, psize, pstar } from "./state.ts";
+import { every } from "./tick.ts";
 import { Box } from "./Box.ts";
 
 export class P {
   star: PIXI.Sprite;
-  _id: number;
+  _id: () => void;
   removed: number = 0;
   constructor(
     public x: number,
     public y: number,
     public d: number,
-    public parent: Box
+    public parent: Box,
   ) {
     // Load the Star texture.
     const texture = pstar;
@@ -27,14 +28,16 @@ export class P {
       Star.rotation = Math.PI;
     }
     // Add an animation loop callback to the application's ticker.
-    this._id = setInterval(() => {
+    this._id = every(25, () => {
       Star.width = parse(50);
       Star.height = parse(50);
       Star.x = parse(this.x);
       Star.y = parse(this.y);
       this.y += d * p_speed;
-      if (this.x > 700 || this.x < -10 || this.y < -10 ||
-        this.y > 1000) {
+      if (
+        this.x > 700 || this.x < -10 || this.y < -10 ||
+        this.y > 1000
+      ) {
         this.remove();
       }
       if (parent.game.me.ishit(this.x, this.y, psize + 6 * 7 / 2)) {
@@ -45,10 +48,10 @@ export class P {
       if (parent.game.enemy.ishit(this.x, this.y, 30)) {
         parent.game.enemy.hit(2);
       }
-    }, 25);
+    });
   }
   remove() {
-    clearInterval(this._id);
+    this._id();
     app.stage.removeChild(this.star);
     this.removed = 1;
   }

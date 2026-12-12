@@ -1,0 +1,41 @@
+# Star shoot
+
+Deno + PixiJS 製のオンライン対戦ゲーム。サーバーはマッチングと
+WebRTCシグナリングだけを担い、対戦データは DataChannel で P2P 直送する。
+両クライアントが同じシミュレーションを鏡像座標で回し、イベントだけ同期する。
+
+## 起動
+
+```sh
+deno task run   # http://localhost:4301/
+```
+
+起動時に `js/game.ts` をバンドルして `res/game.js` を生成する。
+デプロイ時は生成済み `res/game.js` を使い、`copy.ts`（バンドルなし、
+ポート8000、`ST_PORT` で変更可）をエントリにする。
+
+## 構成
+
+- `main.ts` — サーバー（静的配信、`/ws` ペアリング、`/rooms` `/online` `/ver`）
+- `js/game.ts` — 画面遷移と対戦本体（`Game` クラス）
+- `js/skill.ts` — スキル265種とキャラ28体の定義。スキルは `id` で参照する
+- `js/Shot.ts` / `Box.ts` / `P.ts` / `structure.ts` — 弾・ボックス・P・設置物
+- `js/P2PSocket.ts` — WebRTC接続、連番・再送、時計オフセット推定
+- `js/GameSocket.ts` — 対戦イベントの送受信（時刻は相手の時計に変換して送る）
+- `js/state.ts` — 共有状態（循環import回避）、`js/tick.ts` — 共通スケジューラ
+- `res/` — HTML、画像、BGM、同梱PixiJS、生成済み `game.js`
+
+## メモ
+
+- `/premium` は課金フラグ付き画面。URLを知れば入れるのは仕様。
+- NAT越えは公開STUNを使う。TURNサーバーがある場合は
+  `window.ST_ICE_SERVERS` に `RTCIceServer[]` を設定すると上書きできる。
+- `/dev` `/devtool` `/tsc` は接続元がローカルのときだけ有効。
+- 部屋は2人まで。片方が切断すると部屋は削除され、相手に通知される。
+
+## テスト
+
+```sh
+deno task test
+deno task check
+```

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <h1 id="a"></h1>
+    <script>
+        function frame(){
+            const d = new Date();
+            const h = d.getHours();
+            const m = d.getMinutes();
+            const s = d.getSeconds();
+            const ms = d.getMilliseconds();
+            const time = `${h}:${m}:${s}:${ms}`;
+            document.getElementById("a").innerHTML = time;
+            requestAnimationFrame(frame);
+        }
+        frame()
+    </script>
+</body>
+</html>

@@ -1,21 +1,22 @@
 import { PIXI } from "./pixi.ts";
-import { Game, pbox, parse, app, boxsize, box_speeds } from "./game.ts";
+import { app, box_speeds, boxsize, parse, pbox } from "./state.ts";
+import type { Game } from "./game.ts";
+import { every } from "./tick.ts";
 import { P } from "./P.ts";
-import type { Star, BoxHit } from "./types.ts";
-
+import type { BoxHit, Star } from "./types.ts";
 
 export class Box {
   allive: boolean;
   star: PIXI.Sprite;
   x: number;
-  _id: number;
+  _id: () => void;
   child_P?: P;
   i: number = 0;
   constructor(
     public v: number,
     public d: number,
     public y: number,
-    public game: Game
+    public game: Game,
   ) {
     // Load the Star texture.
     const texture = pbox[v - 1];
@@ -38,7 +39,7 @@ export class Box {
       this.x = 750;
     }
     // Add an animation loop callback to the application's ticker.
-    this._id = setInterval(() => {
+    this._id = every(25, () => {
       star.width = parse(80 * boxsize);
       star.height = parse(80 * boxsize);
       star.x = parse(this.x);
@@ -47,7 +48,7 @@ export class Box {
       if (this.x > 800 || this.x < -100 || this.y < -100 || this.y > 1200) {
         this.remove();
       }
-    }, 25);
+    });
   }
   ishit(x: number, y: number, r: number) {
     return ((x <= (this.x) && x > (this.x - r)) ||
@@ -79,7 +80,7 @@ export class Box {
           this.x,
           this.y + (1.3 * ((Date.now() - on!) / 25)),
           -1,
-          this
+          this,
         );
         this.remove();
         this.game.on_p.push(this.child_P);
@@ -100,7 +101,7 @@ export class Box {
     }
   }
   remove() {
-    clearInterval(this._id);
+    this._id();
     app.stage.removeChild(this.star);
     this.allive = false;
     this.x = 1000000;

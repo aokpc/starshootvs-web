@@ -7,10 +7,10 @@ import type {
   Star,
 } from "./types.ts";
 
-import { pstar } from "./game.ts";
-import { Box } from "./Box.ts";
+import { pstar } from "./state.ts";
+import { every } from "./tick.ts";
 import { PIXI } from "./pixi.ts";
-import { Shot } from "./Shot.ts";
+import type { Shot } from "./Shot.ts";
 
 const del = (): [number, number, number] => [10000, 0, 0];
 
@@ -211,7 +211,7 @@ function dark2(
         z * dy * Math.cos(Math.PI / 6) *
         ((4 * a + 2 * b) - (t % (4 * a + 2 * b))),
         -dy * Math.sin(Math.PI / 6) *
-          ((4 * a + 2 * b) - (t % (4 * a + 2 * b))) + 0.4 * s * t,
+        ((4 * a + 2 * b) - (t % (4 * a + 2 * b))) + 0.4 * s * t,
         size,
       ];
     }
@@ -366,13 +366,13 @@ function dKaitenFuncif(
       return [
         when * dx +
         when *
-          ((r + dr * when + dr2 * (t - when) * s) *
-            Math.cos(θ + dθ * when + dθ2 * (t - when) * s)) +
+        ((r + dr * when + dr2 * (t - when) * s) *
+          Math.cos(θ + dθ * when + dθ2 * (t - when) * s)) +
         x + (t - when) * s * dx2,
         when * dy +
         when *
-          ((r + dr * when + dr2 * (t - when) * s) *
-            Math.sin(θ + dθ * when + dθ2 * (t - when) * s)) +
+        ((r + dr * when + dr2 * (t - when) * s) *
+          Math.sin(θ + dθ * when + dθ2 * (t - when) * s)) +
         y + (t - when) * s * dy2,
         size,
       ];
@@ -407,12 +407,12 @@ function KaitenFuncif(
       return [
         when * dx +
         (r + when * dr + dr2 * (t - when)) *
-          Math.cos(θ + dθ * when + dθ2 * (t - when)) +
+        Math.cos(θ + dθ * when + dθ2 * (t - when)) +
         (t - when) * dx2 +
         x,
         when * dy +
         (r + when * dr + dr2 * (t - when)) *
-          Math.sin(θ + dθ * when + dθ2 * (t - when)) +
+        Math.sin(θ + dθ * when + dθ2 * (t - when)) +
         (t - when) * dy2 +
         y,
         size,
@@ -837,14 +837,81 @@ function fuwa1(size = 3): MoveFunc {
     }
   };
 }
+function fuwa(dx = 0, dy = 0, kai = 0.05, z = 12, r = 65, size = 3, frame = 25, plus = 1): MoveFunc { //dx,dy,°,°,半径,size
+  return function (t) {
+    if (t <= frame) {
+      return [
+        Math.sin((Math.PI * z / 180) + Math.PI * kai * t / 180) * r +
+        (dx / 10 * 4) * t -
+        Math.sin(Math.PI * z / 180) * r,
+        Math.cos((Math.PI * z / 180) + Math.PI * kai * t / 180) * r +
+        ((dy + plus) / 10 * 4) * t -
+        Math.cos(Math.PI * z / 180) * r,
+        size,
+      ];
+    };
+    {
+      return [
+        Math.sin((Math.PI * z / 180) + Math.PI * kai * t / 180) * r +
+        (dx / 10 * 4) * t -
+        Math.sin(Math.PI * z / 180) * r,
+        Math.cos((Math.PI * z / 180) + Math.PI * kai * t / 180) * r +
+        ((dy / 10 * 4) * t) + (plus * frame / 10 * 4) -
+        Math.cos(Math.PI * z / 180) * r,
+        size,
+      ]
+    }
+  }
+}
+
 function fu1(speed = 2.5, kai = Math.PI * 0.05 / 180, size = 3): MoveFunc {
   return (t) => {
-    return[speed * t * Math.sin((-Math.PI * 12 / 180) + kai * t ), speed * t * Math.cos((-Math.PI * 12 / 180) + kai * t ), size];
+    return [
+      speed * t * Math.sin((-Math.PI * 12 / 180) + kai * t),
+      speed * t * Math.cos((-Math.PI * 12 / 180) + kai * t),
+      size,
+    ];
+  };
+}
+function fu2(speed = 2.5, kai = Math.PI * 1.2 / 180, size = 3): MoveFunc {
+  return (t) => {
+    return [
+      Math.sin(Math.PI / 6 - kai * t) * 65 - 65 * Math.sin(Math.PI / 6),
+      Math.cos(Math.PI / 6 - kai * t) * 65 + speed * t -
+      65 * Math.cos(Math.PI / 6),
+      size,
+    ];
+  };
+}
+function fu3(speed = 2.5, kai = Math.PI * 1.2 / 180, size = 3): MoveFunc {
+  return (t) => {
+    return [
+      Math.sin(Math.PI / 6 - kai * t) * 65 - 65 * Math.sin(Math.PI / 6),
+      Math.cos(Math.PI / 6 - kai * t) * 65 + speed * t -
+      65 * Math.cos(Math.PI / 6),
+      size,
+    ];
   };
 }
 function curve(h = 1, w = 1.1, s = 13, size = 3, [x, y] = [0, 0]): MoveFunc {
   return (t) => {
     return [-Math.sin(t * w / 5.7) * h * 50 + x, t * s / 10 * 4 + y, size];
+  };
+}
+function yoic(
+  dx = 10,
+  h = 1,
+  w = 1.1,
+  s = 13,
+  size = 3,
+  [x, y] = [0, 0],
+): MoveFunc {
+  return (t) => {
+    return [
+      -Math.sin(t * w / 5.7) * h * 50 + x + t * dx / 10 * 4,
+      t * s / 10 * 4 + y,
+      size,
+    ];
   };
 }
 function wave(h = 1, w = 1.1, s = 13, size = 3, x = 0, y = 0): MoveFunc {
@@ -958,7 +1025,7 @@ function rokuro(
         ((q - dr * when) / 2) * Math.sin(t * Math.PI * 0.1 + 1 / 2 * Math.PI) -
         (q - dr * when) / 2,
         -((p - when * dr / 10) / 2) *
-          Math.cos(t * Math.PI * 0.1 + 1 / 2 * Math.PI) + z + dy * t,
+        Math.cos(t * Math.PI * 0.1 + 1 / 2 * Math.PI) + z + dy * t,
         size,
       ];
     }
@@ -966,7 +1033,7 @@ function rokuro(
       (q - dr * (t - when)) *
       Math.sin((t - when) * Math.PI * kaiten - 1 / 2 * Math.PI),
       -(p - (t - when) * dr / 10) *
-        Math.cos((t - when) * Math.PI * kaiten - 1 / 2 * Math.PI) + z + dy * t,
+      Math.cos((t - when) * Math.PI * kaiten - 1 / 2 * Math.PI) + z + dy * t,
       size,
     ];
   };
@@ -1036,7 +1103,7 @@ function snake(
         0,
         (t % (2 * a + 2 * b + 2 * c)) * dy +
         2 * a * ((t - t % (2 * a + 2 * b + 2 * c)) / (2 * a + 2 * b + 2 * c)) *
-          dy,
+        dy,
         size,
       ];
     } else if (t % (2 * a + 2 * b + 2 * c) <= (a + b)) {
@@ -1044,7 +1111,7 @@ function snake(
         0,
         a * dy +
         2 * a * ((t - t % (2 * a + 2 * b + 2 * c)) / (2 * a + 2 * b + 2 * c)) *
-          dy,
+        dy,
         size,
       ];
     } else if (t % (2 * a + 2 * b + 2 * c) <= (a + b + c)) {
@@ -1052,7 +1119,7 @@ function snake(
         -dx * (t % (2 * a + 2 * b + 2 * c) - a - b),
         a * dy +
         2 * a * ((t - t % (2 * a + 2 * b + 2 * c)) / (2 * a + 2 * b + 2 * c)) *
-          dy,
+        dy,
         size,
       ];
     } else if (t % (2 * a + 2 * b + 2 * c) <= (2 * a + b + c)) {
@@ -1060,7 +1127,7 @@ function snake(
         -dx * c,
         (t % (2 * a + 2 * b + 2 * c) - b - c) * dy +
         2 * a * ((t - t % (2 * a + 2 * b + 2 * c)) / (2 * a + 2 * b + 2 * c)) *
-          dy,
+        dy,
         size,
       ];
     } else if (t % (2 * a + 2 * b + 2 * c) <= (2 * a + 2 * b + c)) {
@@ -1068,7 +1135,7 @@ function snake(
         -dx * c,
         2 * a * dy +
         2 * a * ((t - t % (2 * a + 2 * b + 2 * c)) / (2 * a + 2 * b + 2 * c)) *
-          dy,
+        dy,
         size,
       ];
     } else {
@@ -1076,7 +1143,7 @@ function snake(
         -dx * c + dx * (t % (2 * a + 2 * b + 2 * c) - (2 * a + 2 * b + c)),
         2 * a * dy +
         2 * a * ((t - t % (2 * a + 2 * b + 2 * c)) / (2 * a + 2 * b + 2 * c)) *
-          dy,
+        dy,
         size,
       ];
     }
@@ -1125,13 +1192,13 @@ function daen2(
 ): MoveFunc {
   return (t) => {
     t += add;
-    if ((t * speed) <= θ) {
+    if ((t * speed) <= θ+0.02) {//ブーメランのキャッチをやりやすく
       return [
         q * Math.sin(t * Math.PI * speed),
         -p * Math.cos(t * Math.PI * speed) + z,
         size,
       ];
-    } else θ <= (t * speed);
+    } else θ <= (t * speed+0.02);
     {
       return [0, -140000000, size];
     }
@@ -1173,7 +1240,7 @@ function tubo(
     t += add;
     return [
       (((((((t * speed) * 430 - 170000) / 1.4) ** 3) / 3) -
-            3000000000 * (((t * speed) * 430 - 170000) / 1.4)) / 2700000000000 +
+        3000000000 * (((t * speed) * 430 - 170000) / 1.4)) / 2700000000000 +
         x + 137) * d,
       (t * speed) + y,
       size,
@@ -1216,9 +1283,9 @@ function nizikansu(
 
 export function load_skill(star: Star) {
   star.skill = [
-    skill_list[star.skill_select[0]],
-    skill_list[star.skill_select[1]],
-    skill_list[star.skill_select[2]],
+    skillById(star.skill_select[0]),
+    skillById(star.skill_select[1]),
+    skillById(star.skill_select[2]),
   ];
   star.skill_gage[0].innerText = star.skill[0].name;
   star.skill_gage[1].innerText = star.skill[1].name;
@@ -1267,14 +1334,16 @@ export function p_skill(star: Star) {
 }
 export const skill_list: SkillDef[] = [
   { // 0
+    id: 0,
     p: 0,
     cost: 1,
     name: "しょぼショット",
     shots: [
-      { func: dFunc(0, 6.12, 3) },
+      { func: dFunc(0, 6.2, 3) },
     ],
   },
   { // 1
+    id: 1,
     p: 2,
     cost: 5,
     name: "トリプルスター", //未減速
@@ -1301,28 +1370,32 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 2
+    id: 2,
     p: 2,
     cost: 7,
     name: "プチだんまく", //未
     shots: puchidanmaku(),
   },
   { // 3
+    id: 3,
     p: 0,
     cost: 2,
     name: "ショット",
     shots: [
-      { func: dFunc(0, 16.6, 3) },
+      { func: dFunc(0, 17, 3) },
     ],
   },
   { // 4
+    id: 4,
     p: 2,
     cost: 3,
     name: "だましレフト",
     shots: [
-      { func: damashi(16.6, 1, 3, 1.7), delay: 0 },
+      { func: damashi(17, 1, 3, 1.7), delay: 0 },
     ],
   },
   { // 5
+    id: 5,
     p: 2,
     cost: 7,
     name: "スピードショット",
@@ -1331,6 +1404,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 6
+    id: 6,
     p: 0,
     cost: 2,
     name: "カーブショット",
@@ -1340,6 +1414,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 7
+    id: 7,
     p: 2,
     cost: 5,
     name: "さんれんぱつ",
@@ -1350,6 +1425,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 8
+    id: 8,
     p: 2,
     cost: 8,
     name: "はっぽんあし",
@@ -1365,6 +1441,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 9
+    id: 9,
     p: 0,
     cost: 2,
     name: "オバケショット",
@@ -1373,6 +1450,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 10
+    id: 10,
     p: 2,
     cost: 3,
     name: "オバケカーブ",
@@ -1381,12 +1459,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 11
+    id: 11,
     p: 2,
     cost: 8,
     name: "オバケファイブ",
     shots: five(22.3125, false, 300, true),
   },
   { // 12
+    id: 12,
     p: 0,
     cost: 2,
     name: "ドリルショット",
@@ -1395,6 +1475,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 13
+    id: 13,
     p: 1,
     cost: 2,
     name: "スロードリル",
@@ -1403,34 +1484,39 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 14
+    id: 14,
     p: 3,
     cost: 8,
     name: "ドリルファイブ",
     shots: five(24.62, true),
   },
   { // 15
+    id: 15,
     p: 0,
     cost: 2,
     name: "ヘヴィショット",
     shots: [
-      { func: dFunc(0, 10.5, 9.7), delay: 0 },
+      { func: dFunc(0, 9, 9.9), delay: 0 },
     ],
   },
   { // 16
+    id: 16,
     p: 3,
     cost: 5,
     name: "スーパーヘヴィ",
     shots: [
-      { func: dFunc(0, 11.2, 20.5), delay: 0 },
+      { func: dFunc(0, 10.2, 20.5), delay: 0 },
     ],
   },
   { // 17
+    id: 17,
     p: 2,
     cost: 9,
     name: "だんまく", //未
     shots: danmaku(),
   },
   { // 18
+    id: 18,
     p: 0,
     cost: 1,
     name: "プチショット",
@@ -1439,6 +1525,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 19
+    id: 19,
     p: 1,
     cost: 2,
     name: "プチツイン",
@@ -1462,14 +1549,16 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 20
+    id: 20,
     p: 2,
     cost: 6,
     name: "ジャンボふうせん",
     shots: [
-      { func: fusen(0, 8.11, 1.5, 31), delay: 0, texture: "BOX" },
+      { func: fusen(0, 8.11, 1.5, 31), delay: 0 },
     ],
   },
   { // 21
+    id: 21,
     p: 0,
     cost: 1,
     name: "ナメショット", //未
@@ -1478,6 +1567,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 22
+    id: 22,
     p: 1,
     cost: 4,
     name: "ナメヘヴィ", //未
@@ -1486,30 +1576,50 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 23
+    id: 23,
     p: 2,
     cost: 6,
     name: "ナメスプレッド",
     shots: name_spread(),
   },
   { // 24
-    p: 10,
-    cost: 10,
+    id: 24,
+    p: 0,
+    cost: 1,
     name: "ふわふわショット",
-    shots: [],
+    shots: [
+      { func: fuwafuwa() },
+    ],
   },
   { // 25
-    p: 10,
-    cost: 10,
+    id: 25,
+    p: 1,
+    cost: 3,
     name: "ヒツジをよぶ",
-    shots: [],
+    shots: [
+      {
+      func: effect((p) => {
+        p.isme && p.parent.game.setStruct(p.parent.game.me, 38);
+      }),
+      delay: 0,
+      },
+    ],
   },
   { // 26
-    p: 10,
-    cost: 10,
+    id: 26,
+    p: 2,
+    cost: 8,
     name: "ふわふわスター",
-    shots: [],
+    shots: [
+      { func: fuwastar1(), delay: 300},
+      { func: fuwastar2(), delay: 300},
+      { func: fuwastar3(), delay: 300},
+      { func: fuwastar4(), delay: 300},
+      { func: fuwastar5(), delay: 300},
+    ]
   },
   { // 27
+    id: 27,
     p: 0,
     cost: 2,
     name: "ゆらゆらショット",
@@ -1519,12 +1629,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 28
+    id: 28,
     p: 2,
     cost: 5,
     name: "イカスプレッド", //未
     shots: i_spread(),
   },
   { // 29
+    id: 29,
     p: 2,
     cost: 10,
     name: "じゅっぽんあし",
@@ -1542,6 +1654,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 30
+    id: 30,
     p: 0,
     cost: 3,
     name: "ヘヴィドリル",
@@ -1550,6 +1663,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 31
+    id: 31,
     p: 1,
     cost: 5,
     name: "ライオンボム",
@@ -1563,14 +1677,16 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 32
+    id: 32,
     p: 4,
     cost: 10,
     name: "ハイパーショット",
     shots: [
-      { func: dFunc(0, 44.625, 25), delay: 2500, drill: true },
+      { func: dFunc(0, 44.625, 25), delay: 2500, drill: true, texture: "BOX" },
     ],
   },
   { // 33
+    id: 33,
     p: 0,
     cost: 2,
     name: "ショートエイム",
@@ -1579,6 +1695,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 34
+    id: 34,
     p: 2,
     cost: 2,
     name: "ロングエイム",
@@ -1587,6 +1704,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 35
+    id: 35,
     p: 2,
     cost: 4,
     name: "ターンエイム つかうな", //未
@@ -1595,6 +1713,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 36
+    id: 36,
     p: 0,
     cost: 2,
     name: "スイム", //未
@@ -1604,6 +1723,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 37
+    id: 37,
     p: 2,
     cost: 5,
     name: "ソナー", //未
@@ -1612,11 +1732,11 @@ export const skill_list: SkillDef[] = [
       { func: dFuncif(9, 9, 0, 18, 30, 0, 1.5, [0, -20]), delay: 0 },
       { func: dFuncif(-9, 9, 0, 18, 30, 0, 1.5, [0, -20]), delay: 0 },
       {
-        func: dKaitenFuncif(
-          0.8,
-          0.1,
-          (1 / 2) * Math.PI,
-          0.1,
+        func: KaitenFuncif(
+          0,
+          (3 / 4) * Math.PI,
+          0.01,
+          0.075,
           0,
           3.6,
           0,
@@ -1625,7 +1745,7 @@ export const skill_list: SkillDef[] = [
           0,
           1.5,
           [0, -20],
-          0,
+          0.7,
           0,
         ),
         delay: 0,
@@ -1634,6 +1754,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 38
+    id: 38,
     p: 2,
     cost: 6,
     name: "ぎょらい", //未
@@ -1643,6 +1764,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 39
+    id: 39,
     p: 0,
     cost: 1,
     X: true,
@@ -1661,11 +1783,12 @@ export const skill_list: SkillDef[] = [
           9: dFunc(0, 9.3, 5),
           10: dFunc(0, 9.3, 1.5),
         }),
-        delay: 0,
+        delay: 0
       },
     ],
   },
   { // 40
+    id: 40,
     p: 2,
     cost: 6,
     name: "デルタ",
@@ -1793,6 +1916,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 41
+    id: 41,
     p: 2,
     cost: 9,
     name: "ヘキサ", //未
@@ -2052,31 +2176,35 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 42
+    id: 42,
     p: 0,
     cost: 2,
     name: "ピエロショット",
     shots: [
-      { func: dFunc(0, 16.6, 3), delay: 0 },
+      { func: dFunc(0, 17, 3), delay: 0 },
     ],
   },
   { // 43
+    id: 43,
     p: 2,
     cost: 4,
     name: "ミラーショット",
     shots: [
-      { func: mirror(0, 16.6, 3), delay: 0 },
+      { func: mirror(0, 17, 3), delay: 0 },
     ],
   },
   { // 44
+    id: 44,
     p: 2,
     cost: 5,
     name: "だましダブル",
     shots: [
-      { func: damashi(16.6, 1, 3, 1.7), delay: 0 }, //1.6?
-      { func: damashi(16.6, 0, 3, 1.7), delay: 0 },
+      { func: damashi(17, 1, 3, 1.6), delay: 0 }, //1.6?
+      { func: damashi(17, 0, 3, 1.6), delay: 0 },
     ],
   },
   { // 45
+    id: 45,
     p: 0,
     cost: 2,
     name: "よいどれショット",
@@ -2085,6 +2213,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 46
+    id: 46,
     p: 1,
     cost: 4,
     name: "カピバラをよぶ",
@@ -2098,12 +2227,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 47
+    id: 47,
     p: 2,
     cost: 8,
     name: "よいどれラッシュ",
     shots: rush(80 / 71), //未
   },
   { // 48
+    id: 48,
     p: 0,
     cost: 3,
     name: "ドリルカーブ",
@@ -2112,6 +2243,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 49
+    id: 49,
     p: 2,
     cost: 5,
     name: "ムーンサルト",
@@ -2121,12 +2253,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 50
+    id: 50,
     p: 2,
     cost: 8,
     name: "ムーンスプレッド",
     shots: m_spread(-1),
   },
   { // 51
+    id: 51,
     p: 0,
     cost: 3,
     name: "あわショット",
@@ -2137,18 +2271,21 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 52
+    id: 52,
     p: 2,
     cost: 6,
     name: "あわスプレー",
     shots: awasp(),
   },
   { // 53
+    id: 53,
     p: 2,
     cost: 8,
     name: "あわはなび",
     shots: awawash(),
   },
   { // 54
+    id: 54,
     p: 0,
     cost: 3,
     name: "ダブルショット",
@@ -2158,6 +2295,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 55
+    id: 55,
     p: 2,
     cost: 4,
     name: "サイドアタック",
@@ -2181,6 +2319,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 56
+    id: 56,
     p: 2,
     cost: 8,
     name: "ダブルムーン",
@@ -2190,14 +2329,16 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 57
+    id: 57,
     p: 0,
     cost: 2,
     name: "オバケヘヴィ",
     shots: [ //済
-      { func: dFunc(0, 7.5, 9.3, 0, [0, -10]), obake: true },
+      { func: dFunc(0, 7.2, 9.9, 0, [0, -10]), obake: true },
     ],
   },
   { // 58
+    id: 58,
     p: 2,
     cost: 4,
     name: "きえる(連続使用はお控えください)",
@@ -2207,7 +2348,7 @@ export const skill_list: SkillDef[] = [
           if (s.isme) {
             let t = 0;
             const interval = 50;
-            const id = setInterval(() => {
+            const id = every(interval, () => {
               t++;
               if (t * interval < 1500) {
                 s.star.star!.alpha = ((3000 / interval) - t) /
@@ -2219,13 +2360,13 @@ export const skill_list: SkillDef[] = [
                   ((t - 8500 / interval) / (600 / interval)) + 0.5;
               } else if (t * interval === 8800) {
                 s.star.star!.alpha = 1;
-                clearInterval(id);
+                id();
               }
-            }, interval);
+            });
           } else {
             let t = 0;
             const interval = 50;
-            const id = setInterval(() => {
+            const id = every(interval, () => {
               t++;
               if (t * interval < 1500) {
                 s.star.star!.alpha = ((1500 / interval) - t) /
@@ -2236,9 +2377,9 @@ export const skill_list: SkillDef[] = [
                 s.star.star!.alpha = (t - 8500 / interval) / (300 / interval);
               } else if (t * interval === 8800) {
                 s.star.star!.alpha = 1;
-                clearInterval(id);
+                id();
               }
-            }, interval);
+            });
           }
         }),
         delay: 0,
@@ -2246,6 +2387,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 59
+    id: 59,
     p: 2,
     cost: 6,
     name: "スーパーオバケ",
@@ -2254,6 +2396,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 60
+    id: 60,
     p: 0,
     cost: 3,
     name: "はばたき",
@@ -2289,6 +2432,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 61
+    id: 61,
     p: 1,
     cost: 2,
     name: "たまごをうむ", //未
@@ -2302,6 +2446,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 62
+    id: 62,
     p: 2,
     cost: 7,
     name: "タマゴボム",
@@ -2315,15 +2460,17 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 63
+    id: 63,
     p: 0,
     cost: 3,
     catchable: true,
     name: "ブーメラン",
     shots: [ //済
-      { func: daen2(400, 40, 0.012, 3, 380) },
+      { func: daen2(400, 25, 0.012, 3, 380) },
     ],
   },
   { // 64
+    id: 64,
     p: 2,
     cost: 1,
     X: true,
@@ -2337,25 +2484,25 @@ export const skill_list: SkillDef[] = [
             5.5 * Math.cos(Math.PI * 10 / 180),
             1.5,
           ),
-          3: dFunc(0, 5, 1.5),
+          3: dFunc(0, 5.5, 1.5),
           4: dFunc(
             5.5 * Math.sin(Math.PI * 6.5 / 180),
             5.5 * Math.cos(Math.PI * 6.5 / 180),
             1.5,
           ),
-          5: dFunc(0, 5, 1.5),
+          5: dFunc(0, 5.5, 1.5),
           6: dFunc(
             5.5 * Math.sin(Math.PI * 6.5 / 180),
             5.5 * Math.cos(Math.PI * 6.5 / 180),
             1.5,
           ),
-          7: dFunc(0, 5, 1.5),
+          7: dFunc(0, 5.5, 1.5),
           8: dFunc(
             5.5 * Math.sin(Math.PI * 6.5 / 180),
             5.5 * Math.cos(Math.PI * 6.5 / 180),
             1.5,
           ),
-          9: dFunc(0, 5, 1.5),
+          9: dFunc(0, 5.5, 1.5),
           10: dFunc(
             5.5 * Math.sin(Math.PI * 6.5 / 180),
             5.5 * Math.cos(Math.PI * 6.5 / 180),
@@ -2682,6 +2829,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 65
+    id: 65,
     p: 2,
     cost: 8,
     name: "ハサミアタック",
@@ -2711,6 +2859,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 66
+    id: 66,
     p: 0,
     cost: 2,
     name: "れんしゅうショット",
@@ -2721,6 +2870,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 67
+    id: 67,
     p: 2,
     cost: 3,
     name: "にれんぱつ",
@@ -2730,12 +2880,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 68
+    id: 68,
     p: 2,
     cost: 8,
     name: "カカシだんまく",
     shots: kakashidanmaku(), //未
   },
   { // 69
+    id: 69,
     p: 0,
     cost: 2,
     name: "ジャブ",
@@ -2744,6 +2896,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 70
+    id: 70,
     p: 2,
     cost: 4,
     name: "ストレート",
@@ -2753,6 +2906,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 71
+    id: 71,
     p: 2,
     cost: 7,
     name: "カミソリアッパー",
@@ -2765,6 +2919,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 72
+    id: 72,
     p: 0,
     cost: 3,
     name: "ボーイフレンド",
@@ -2785,6 +2940,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 73
+    id: 73,
     p: 1,
     cost: 3,
     name: "ウインク",
@@ -2793,20 +2949,18 @@ export const skill_list: SkillDef[] = [
         func: syuki({
           1: effect((s) => {
             if (s.isme) {
-              s.parent.game.enemy.st.d = -1;
               s.enemy.star!.alpha = 0.5;
             } else {
-              s.parent.game.me.st.d = -1;
-              s.star.star!.alpha = 0.5;
+              s.enemy.mesmerized = true;
+              s.enemy.star!.alpha = 0.5;
             }
           }),
           0: effect((s) => {
             if (s.isme) {
-              s.parent.game.enemy.st.d = 1;
               s.enemy.star!.alpha = 1;
             } else {
-              s.parent.game.me.st.d = 1;
-              s.star.star!.alpha = 1;
+              s.enemy.mesmerized = false;
+              s.enemy.star!.alpha = 1;
             }
           }),
         }, 2),
@@ -2814,6 +2968,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 74
+    id: 74,
     p: 2,
     cost: 5,
     name: "ウェーブ",
@@ -2827,6 +2982,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 75
+    id: 75,
     p: 0,
     cost: 2,
     name: "リーダーショット",
@@ -2835,6 +2991,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 76
+    id: 76,
     p: 2,
     cost: 3,
     name: "スケープゴート",
@@ -2848,6 +3005,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 77
+    id: 77,
     p: 2,
     cost: 10,
     name: "へんしん🔧",
@@ -2864,6 +3022,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 78
+    id: 78,
     p: 0,
     cost: 2,
     name: "ツボショット",
@@ -2873,6 +3032,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 79
+    id: 79,
     p: 2,
     cost: 4,
     name: "かやくのツボ",
@@ -2886,175 +3046,170 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 80
+    id: 80,
     p: 1,
     cost: 1,
     name: "ツボをわる",
     shots: [],
   },
   { // 81
+    id: 81,
     p: 0,
     cost: 3,
     name: "なげナイフ",
     shots: [ //要改良
-      { func: dFunc(0, 24, 1.5, 0, [-50, -35]), delay: 0 },
-      { func: dFunc(0, 24, 1.5, 0, [50, -35]), delay: 250, drill: true },
+      { func: dFunc(0, 20.5, 1.5, 0, [-50, -35]), delay: 0 },
+      { func: dFunc(0, 20.5, 1.5, 0, [50, -35]), delay: 230, drill: true },
     ],
   },
   { // 82
+    id: 82,
     p: 2,
     cost: 6,
     name: "ハルパー",
     shots: [ //要改良(いい感じ)
       {
-        func: dKaitenFuncif(
-          19.3 * 1.2,
-          (0.003) * Math.PI,
+        func: KaitenFuncif(
+          0,
           (3 / 10) * Math.PI,
-          (0.0585 * 5 / 60) * Math.PI,
+          (0.003) * Math.PI,
+          (0.29 / 60) * Math.PI,
           0,
+          0.05,
           0,
-          0,
-          3.75,
-          10,
+          3.5,
+          12, //when
           0,
           1.5,
           [0, -50],
-          0,
-          0,
-          0.88,
+          19.3,
+          0
         ),
       },
       {
-        func: dKaitenFuncif(
-          19.3 * 1.2,
-          (0.003) * Math.PI,
+        func: KaitenFuncif(
+          0,
           (1 / 10) * Math.PI,
-          (0.0585 * 5 / 60) * Math.PI,
+          (0.003) * Math.PI,
+          (0.29 / 60) * Math.PI,
           0,
+          0.05,
           0,
-          0,
-          3.75,
-          10,
+          3.5,
+          12,
           0,
           1.5,
           [0, -50],
-          0,
-          0,
-          0.88,
+          19.3,
+          0
         ),
       },
       {
-        func: dKaitenFuncif(
-          19.3 * 1.2,
-          (0.003) * Math.PI,
+        func: KaitenFuncif(
+          0,
           (-1 / 10) * Math.PI,
-          (0.0585 * 5 / 60) * Math.PI,
+          (0.002) * Math.PI,
+          (0.29 / 60) * Math.PI,
           0,
+          0.05,
           0,
-          0,
-          3.75,
-          10,
+          3.5,
+          12,
           0,
           1.5,
           [0, -50],
-          0,
-          0,
-          0.88,
+          19.3,
+          0
         ),
       },
       {
-        func: dKaitenFuncif(
-          19.3 * 1.2,
-          (0.003) * Math.PI,
+        func: KaitenFuncif(
+          0,
           (-3 / 10) * Math.PI,
-          (0.0585 * 5 / 60) * Math.PI,
+          (0.003) * Math.PI,
+          (0.29 / 60) * Math.PI,
           0,
+          0.05,
           0,
-          0,
-          3.75,
-          10,
+          3.5,
+          12,
           0,
           1.5,
           [0, -50],
-          0,
-          0,
-          0.88,
+          19.3,
+          0
         ),
       },
       {
-        func: dKaitenFuncif(
-          19.3 * 1.2,
-          (0.003) * Math.PI,
+        func: KaitenFuncif(
+          0,
           (-5 / 10) * Math.PI,
-          (0.0585 * 5 / 60) * Math.PI,
+          (0.003) * Math.PI,
+          (0.29 / 60) * Math.PI,
           0,
+          0.05,
           0,
-          0,
-          3.75,
-          10,
+          3.5,
+          12,
           0,
           1.5,
           [0, -50],
-          0,
-          0,
-          0.88,
+          19.3,
+          0
         ),
       },
       {
-        func: dKaitenFuncif(
-          19.3 * 1.2,
-          (0.003) * Math.PI,
+        func: KaitenFuncif(
+          0,
           (-7 / 10) * Math.PI,
-          (0.0585 * 5 / 60) * Math.PI,
+          (0.003) * Math.PI,
+          (0.29 / 60) * Math.PI,
           0,
+          0.05,
           0,
-          0,
-          3.75,
-          10,
+          3.5,
+          12,
           0,
           1.5,
           [0, -50],
-          0,
-          0,
-          0.88,
+          19.3,
+          0
         ),
       },
       {
-        func: dKaitenFuncif(
-          19.3 * 1.2,
-          (0.003) * Math.PI,
+        func: KaitenFuncif(
+          0,
           (-9 / 10) * Math.PI,
-          (0.0585 * 5 / 60) * Math.PI,
+          (0.003) * Math.PI,
+          (0.29 / 60) * Math.PI,
           0,
+          0.05,
           0,
-          0,
-          3.75,
-          10,
+          3.5,
+          12,
           0,
           1.5,
           [0, -50],
-          0,
-          0,
-          0.88,
+          19.3,
+          0
         ),
       },
       {
-        func: dKaitenFuncif(
-          19.3 * 1.2,
-          (0.003) * Math.PI,
+        func: KaitenFuncif(
+          0,
           (9 / 10) * Math.PI,
-          (0.0585 * 5 / 60) * Math.PI,
+          (0.003) * Math.PI,
+          (0.29 / 60) * Math.PI,
           0,
+          0.05,
           0,
-          0,
-          3.75,
-          10,
+          3.5,
+          12,
           0,
           3,
           [0, -50],
-          0,
-          0,
-          0.88,
+          19.3,
+          0
         ),
         delay: 0,
         drill: true,
@@ -3062,6 +3217,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 83
+    id: 83,
     p: 2,
     cost: 8,
     name: "つるぎのまい",
@@ -3075,6 +3231,7 @@ export const skill_list: SkillDef[] = [
     ],
   }, //ここからギア
   { // 84
+    id: 84,
     p: 0,
     cost: 2,
     name: "しょぼツイン",
@@ -3098,6 +3255,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 85
+    id: 85,
     p: 1,
     cost: 2,
     name: "キエるマキュウ",
@@ -3106,12 +3264,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 86
+    id: 86,
     p: 2,
     cost: 7,
     name: "ファイブスター",
     shots: five(20),
   },
   { // 87
+    id: 87,
     p: 2,
     cost: 8,
     name: "ビッグスター",
@@ -3320,14 +3480,16 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 88
+    id: 88,
     p: 2,
     cost: 3,
     name: "だましライト",
     shots: [
-      { func: damashi(16.6, 0, 3, 1.7), delay: 0 },
+      { func: damashi(17, 0, 3, 1.7), delay: 0 },
     ],
   },
   { // 89
+    id: 89,
     p: 2,
     cost: 4,
     name: "ファストショット",
@@ -3336,6 +3498,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 90
+    id: 90,
     p: 2,
     cost: 5,
     name: "ファストレフト",
@@ -3344,6 +3507,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 91
+    id: 91,
     p: 2,
     cost: 5,
     name: "ファストライト",
@@ -3352,6 +3516,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 92
+    id: 92,
     p: 0,
     cost: 1,
     name: "しょぼカーブ",
@@ -3361,6 +3526,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 93
+    id: 93,
     p: 2,
     cost: 4,
     name: "ファストカーブ",
@@ -3369,6 +3535,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 94
+    id: 94,
     p: 2,
     cost: 6,
     name: "さんぼんあし",
@@ -3379,6 +3546,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 95
+    id: 95,
     p: 2,
     cost: 8,
     name: "のびのびカーブ",
@@ -3391,6 +3559,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 96
+    id: 96,
     p: 1,
     cost: 2,
     name: "スローオバケ",
@@ -3399,28 +3568,32 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 97
+    id: 97,
     p: 2,
     cost: 3,
     name: "オバケレフト",
     shots: [
-      { func: damashi(14.28, 1, 3, 1.7 * 14.28 / 16.6), delay: 0, obake: true },
+      { func: damashi(14.28, 1, 3, 1.7 * 14.28 / 17), delay: 0, obake: true },
     ],
   },
   { // 98
+    id: 98,
     p: 2,
     cost: 3,
     name: "オバケライト",
     shots: [
-      { func: damashi(14.28, 0, 3, 1.7 * 14.28 / 16.6), delay: 0, obake: true },
+      { func: damashi(14.28, 0, 3, 1.7 * 14.28 / 17), delay: 0, obake: true },
     ],
   },
   { // 99
+    id: 99,
     p: 2,
     cost: 8,
     name: "オバケスプレッド",
     shots: name_spread(27, 12, 400, 0, true),
   },
   { // 100
+    id: 100,
     p: 1,
     cost: 4,
     name: "ツインドリル",
@@ -3430,6 +3603,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 101
+    id: 101,
     p: 2,
     cost: 6,
     name: "スローファイブ",
@@ -3477,6 +3651,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 102
+    id: 102,
     p: 2,
     cost: 5,
     name: "ドリルボム",
@@ -3490,6 +3665,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 103
+    id: 103,
     p: 2,
     cost: 8,
     name: "ドリルアタック",
@@ -3502,6 +3678,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 104
+    id: 104,
     p: 0,
     cost: 3,
     name: "ヘヴィツイン",
@@ -3511,6 +3688,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 105
+    id: 105,
     p: 1,
     cost: 4,
     name: "クジラボム",
@@ -3524,6 +3702,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 106
+    id: 106,
     p: 2,
     cost: 1,
     X: true,
@@ -3547,6 +3726,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 107
+    id: 107,
     p: 2,
     cost: 9,
     name: "マグナムショット",
@@ -3555,6 +3735,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 108
+    id: 108,
     p: 2,
     cost: 3,
     name: "ふうせんショット",
@@ -3563,6 +3744,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 109
+    id: 109,
     p: 2,
     cost: 6,
     name: "バルーンファイブ",
@@ -3610,6 +3792,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 110
+    id: 110,
     p: 2,
     cost: 4,
     name: "ツインふうせん", //未
@@ -3619,6 +3802,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 111
+    id: 111,
     p: 2,
     cost: 1,
     X: true,
@@ -3642,6 +3826,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 112
+    id: 112,
     p: 0,
     cost: 2,
     name: "ナメドリル", //未
@@ -3650,6 +3835,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 113
+    id: 113,
     p: 1,
     cost: 1,
     name: "Pボム",
@@ -3663,6 +3849,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 114
+    id: 114,
     p: 2,
     cost: 5,
     name: "ゲジゲジ",
@@ -3688,6 +3875,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 115
+    id: 115,
     p: 2,
     cost: 7,
     name: "ナメアッパー",
@@ -3696,30 +3884,35 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 116
+    id: 116,
     p: 10,
     cost: 10,
     name: "もこもこショット",
     shots: [],
   },
   { // 117
+    id: 117,
     p: 10,
     cost: 10,
     name: "ふわふわスロー",
     shots: [],
   },
   { // 118
+    id: 118,
     p: 10,
     cost: 10,
     name: "ふわふわふうせん",
     shots: [],
   },
   { // 119
-    p: 10,
-    cost: 10,
+    id: 119,
+    p: 0,
+    cost: 0,
     name: "ふわふわスプレッド",
-    shots: [],
+    shots: fuwa_spread(),
   },
   { // 120
+    id: 120,
     p: 0,
     cost: 1,
     name: "しょぼゆらゆら",
@@ -3728,6 +3921,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 121
+    id: 121,
     p: 2,
     cost: 4,
     name: "ワイドカーブ",
@@ -3737,18 +3931,21 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 122
+    id: 122,
     p: 10,
     cost: 10,
     name: "イカスミ",
     shots: [],
   },
   { // 123
+    id: 123,
     p: 2,
     cost: 7,
     name: "うずしお",
     shots: uzushio(),
   },
   { // 124
+    id: 124,
     p: 0,
     cost: 3,
     name: "ふいうちショット",
@@ -3757,6 +3954,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 125
+    id: 125,
     p: 2,
     cost: 4,
     name: "ライオンツイン",
@@ -3766,6 +3964,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 126
+    id: 126,
     p: 2,
     cost: 6,
     name: "ハイパースロー", //未
@@ -3774,6 +3973,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 127
+    id: 127,
     p: 2,
     cost: 6,
     name: "ファストライオン",
@@ -3782,12 +3982,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 128
+    id: 128,
     p: 10,
     cost: 10,
     name: "ハテナドリル",
     shots: [],
   },
   { // 129
+    id: 129,
     p: 0,
     cost: 2,
     name: "チャージアロー",
@@ -3796,6 +3998,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 130
+    id: 130,
     p: 2,
     cost: 3,
     name: "コーナーエイム",
@@ -3805,8 +4008,9 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 131
+    id: 131,
     p: 2,
-    cost: 0,
+    cost: 5,
     name: "トリプルエイム",
     shots: [
       { func: corneraim1(85) },
@@ -3815,12 +4019,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 132
+    id: 132,
     p: 2,
     cost: 7,
     name: "ビッグアロー",
     shots: bigarrow(),
   },
   { // 133
+    id: 133,
     p: 0,
     cost: 2,
     name: "たきのぼり", //未
@@ -3829,6 +4035,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 134
+    id: 134,
     p: 2,
     cost: 6,
     name: "ソナー'", //未
@@ -3859,6 +4066,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 135
+    id: 135,
     p: 2,
     cost: 4,
     name: "ファストスイム",
@@ -3868,12 +4076,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 136
+    id: 136,
     p: 10,
     cost: 10,
     name: "スイミー",
     shots: [],
   },
   { // 137
+    id: 137,
     p: 2,
     cost: 7,
     name: "スーパーぎょらい",
@@ -3885,6 +4095,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 138
+    id: 138,
     p: 0,
     cost: 3,
     name: "プチデルタ",
@@ -3913,85 +4124,86 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 139
+    id: 139,
     p: 2,
     cost: 4,
     name: "スクエア",
     shots: [
       {
-        func: dKaitenFuncif(
+        func: KaitenFuncif(
           0,
-          0.0063 * Math.PI,
           -0.25 * Math.PI,
-          0.0063 * Math.PI,
+          0.005 * Math.PI,
+          0.005 * Math.PI,
           0,
-          3.3,
+          3.9,
           0,
-          3.3,
-          52,
+          3.9,
+          65,
           0,
           1.5,
           [0, -60],
-          0.06,
+          2.65,
           0,
         ),
         delay: 0,
         drill: true,
       },
       {
-        func: dKaitenFuncif(
+        func: KaitenFuncif(
           0,
-          0.0063 * Math.PI,
           0.25 * Math.PI,
-          0.0063 * Math.PI,
+          0.005 * Math.PI,
+          0.005 * Math.PI,
           0,
-          3.3,
+          3.9,
           0,
-          3.3,
-          52,
+          3.9,
+          65,
           0,
           1.5,
           [0, -60],
-          0.06,
+          2.65,
           0,
         ),
         delay: 0,
         drill: true,
       },
       {
-        func: dKaitenFuncif(
+        func: KaitenFuncif(
           0,
-          0.0063 * Math.PI,
           -0.75 * Math.PI,
-          0.0063 * Math.PI,
+          0.005 * Math.PI,
+          0.005 * Math.PI,
           0,
-          3.3,
+          3.9,
           0,
-          3.3,
-          52,
+          3.9,
+          65,
           0,
           1.5,
           [0, -60],
-          0.06,
+          2.65,
           0,
         ),
         delay: 0,
         drill: true,
       },
       {
-        func: dKaitenFuncif(
+        func: KaitenFuncif(
           0,
-          0.0063 * Math.PI,
           0.75 * Math.PI,
-          0.0063 * Math.PI,
+          0.005 * Math.PI,
+          0.005 * Math.PI,
           0,
-          3.3,
+          3.9,
           0,
-          3.3,
-          52,
+          3.9,
+          65,
           0,
           1.5,
           [0, -60],
-          0.06,
+          2.65,
           0,
         ),
         delay: 0,
@@ -4000,125 +4212,108 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 140
+    id: 140,
     p: 2,
     cost: 5,
     name: "デルタツイン",
-    shots: [ //未
+    shots: [
       {
-        func: dKaitenFuncif(
-          0.4,
-          -0.0052 * Math.PI,
-          -(1 / 3) * Math.PI,
-          -0.0052 * Math.PI,
-          0.76,
-          3,
-          0.76,
-          3,
-          50,
+        func: KaitenFuncif( //r s ds ds2 dx dy dx2 dy2 when add size x,y dr dr2
+          0,
+          -(1 / 2) * Math.PI,
+          -0.0036 * Math.PI,
+          -0.0036 * Math.PI,
+          0.73, 2.89, 0.73, 2.89,
+          120,
           0,
           1.5,
           [0, -60],
-          0.021,
+          0.74,
           0,
         ),
         delay: 0,
         drill: true,
       },
       {
-        func: dKaitenFuncif(
-          0.4,
-          -0.0052 * Math.PI,
-          (1 / 3) * Math.PI,
-          -0.0052 * Math.PI,
-          0.76,
-          3,
-          0.76,
-          3,
-          50,
+        func: KaitenFuncif(
+          0,
+          (1 / 6) * Math.PI,
+          -0.0036 * Math.PI,
+          -0.0036 * Math.PI,
+          0.73, 2.89, 0.73, 2.89,
+          120,
           0,
           1.5,
           [0, -60],
-          0.021,
+          0.74,
           0,
         ),
         delay: 0,
         drill: true,
       },
       {
-        func: dKaitenFuncif(
-          0.4,
-          -0.0052 * Math.PI,
-          (3 / 3) * Math.PI,
-          -0.0052 * Math.PI,
-          0.76,
-          3,
-          0.76,
-          3,
-          50,
+        func: KaitenFuncif(
+          0,
+          (5 / 6) * Math.PI,
+          -0.0036 * Math.PI,
+          -0.0036 * Math.PI,
+          0.73, 2.89, 0.73, 2.89,
+          120,
           0,
           1.5,
           [0, -60],
-          0.021,
+          0.74,
           0,
         ),
         delay: 0,
         drill: true,
       },
       {
-        func: dKaitenFuncif(
-          0.4,
-          0.0052 * Math.PI,
-          -(2 / 3) * Math.PI,
-          0.0052 * Math.PI,
-          -0.76,
-          3,
-          -0.76,
-          3,
-          50,
+        func: KaitenFuncif(
+          0,
+          -(1 / 2) * Math.PI,
+          0.0036 * Math.PI,
+          0.0036 * Math.PI,
+          -0.73, 2.89, -0.73, 2.89,
+          120,
           0,
           1.5,
           [0, -60],
-          0.021,
+          0.74,
           0,
         ),
         delay: 0,
         drill: true,
       },
       {
-        func: dKaitenFuncif(
-          0.4,
-          0.0052 * Math.PI,
-          (2 / 3) * Math.PI,
-          0.0052 * Math.PI,
-          -0.76,
-          3,
-          -0.76,
-          3,
-          50,
+        func: KaitenFuncif(
+          0,
+          (1 / 6) * Math.PI,
+          0.0036 * Math.PI,
+          0.0036 * Math.PI,
+          -0.73, 2.89, -0.73, 2.89,
+          120,
           0,
           1.5,
           [0, -60],
-          0.021,
+          0.74,
           0,
         ),
         delay: 0,
         drill: true,
       },
       {
-        func: dKaitenFuncif(
-          0.4,
-          0.0052 * Math.PI,
-          (0 / 3) * Math.PI,
-          0.0052 * Math.PI,
-          -0.76,
-          3,
-          -0.76,
-          3,
-          50,
+        func: KaitenFuncif(
+          0,
+          (5 / 6) * Math.PI,
+          0.0036 * Math.PI,
+          0.0036 * Math.PI,
+          -0.73, 2.89, -0.73, 2.89,
+          120,
           0,
           1.5,
           [0, -60],
-          0.021,
+          0.74,
           0,
         ),
         delay: 0,
@@ -4127,6 +4322,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 141
+    id: 141,
     p: 2,
     cost: 8,
     name: "クロック",
@@ -4366,14 +4562,16 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 142
+    id: 142,
     p: 2,
     cost: 3,
     name: "センターマジック",
     shots: [ //済
-      { func: center(0, 16.6, 3), delay: 0 },
+      { func: center(0, 17, 3), delay: 0 },
     ],
   },
   { // 143
+    id: 143,
     p: 3,
     cost: 2,
     name: "だましスイッチ",
@@ -4382,21 +4580,24 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 144
+    id: 144,
     p: 2,
     cost: 6,
     name: "スプリットマジック",
     shots: [
-      { func: sprit(0, 16.6, 3, 1), delay: 0 },
-      { func: sprit(0, 16.6, 3, -1), delay: 0 },
+      { func: sprit(0, 17, 3, 1), delay: 0 },
+      { func: sprit(0, 17, 3, -1), delay: 0 },
     ],
   },
   { // 145
+    id: 145,
     p: 10,
     cost: 10,
     name: "ラッキーセブン",
     shots: [],
   },
   { // 146
+    id: 146,
     p: 0,
     cost: 1,
     name: "ほろよいショット",
@@ -4405,6 +4606,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 147
+    id: 147,
     p: 2,
     cost: 4,
     name: "ファストよいどれ",
@@ -4413,6 +4615,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 148
+    id: 148,
     p: 2,
     cost: 4,
     name: "ふりょうをよぶ",
@@ -4426,12 +4629,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 149
+    id: 149,
     p: 3,
     cost: 9,
     name: "でいすいラッシュ",
     shots: deisuirush(80 / 177.5),
   },
   { // 150
+    id: 150,
     p: 0,
     cost: 3,
     name: "ゆらゆらドリル",
@@ -4440,6 +4645,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 151
+    id: 151,
     p: 2,
     cost: 6,
     name: "ドリルムーン",
@@ -4448,6 +4654,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 152
+    id: 152,
     p: 3,
     cost: 4,
     name: "ムーンスイッチ",
@@ -4456,21 +4663,24 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 153
+    id: 153,
     p: 2,
     cost: 9,
     name: "リバーススプレッド",
     shots: m_spread(1.15, 1.06),
   },
   { // 154
+    id: 154,
     p: 0,
     cost: 3,
     name: "あわリング",
     shots: [
-      { func: dKaiten(0, 0.29, 3.5, 0, 5, 0.21), delay: 0 },
-      { func: dKaiten(Math.PI, 0.29, 3.5, 0, 5, 0.21), delay: 0 },
+      { func: dKaiten(0, 0.24, 2.5, 0, 5, 0.23), delay: 0 },
+      { func: dKaiten(Math.PI, 0.24, 2.5, 0, 5, 0.23), delay: 0 },
     ],
   },
   { // 155
+    id: 155,
     p: 2,
     cost: 6,
     name: "あわウォール",
@@ -4480,6 +4690,7 @@ export const skill_list: SkillDef[] = [
     })),
   },
   { // 156
+    id: 156,
     p: 2,
     cost: 4,
     name: "あわボム",
@@ -4493,12 +4704,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 157
+    id: 157,
     p: 2,
     cost: 8,
     name: "あわサイクロン",
     shots: awa_ring(),
   },
   { // 158
+    id: 158,
     p: 0,
     cost: 2,
     name: "しょぼダブル",
@@ -4508,6 +4721,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 159
+    id: 159,
     p: 2,
     cost: 5,
     name: "サイドドリル",
@@ -4535,6 +4749,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 160
+    id: 160,
     p: 2,
     cost: 3,
     name: "ダブルツイン",
@@ -4546,6 +4761,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 161
+    id: 161,
     p: 3,
     cost: 9,
     name: "スーパークロス",
@@ -4573,6 +4789,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 162
+    id: 162,
     p: 0,
     cost: 3,
     name: "オバケツイン",
@@ -4582,6 +4799,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 163
+    id: 163,
     p: 2,
     cost: 6,
     name: "オバケスター",
@@ -4610,6 +4828,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 164
+    id: 164,
     p: 2,
     cost: 5,
     name: "オバケボム",
@@ -4623,6 +4842,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 165
+    id: 165,
     p: 2,
     cost: 9,
     name: "オバケマグナム",
@@ -4631,12 +4851,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 166
+    id: 166,
     p: 10,
     cost: 10,
     name: "トリモチ",
     shots: [],
   },
   { // 167
+    id: 167,
     p: 2,
     cost: 6,
     name: "ビッグウィング",
@@ -4710,6 +4932,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 168
+    id: 168,
     p: 2,
     cost: 6,
     name: "トリカゴ",
@@ -4798,6 +5021,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 169
+    id: 169,
     p: 2,
     cost: 8,
     name: "ダブルウィング",
@@ -4950,15 +5174,17 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 170
+    id: 170,
     p: 0,
     cost: 3,
     catchable: true,
     name: "スローブーメラン",
     shots: [ //済
-      { func: daen2(400, 150, 0.009, 3, 380) },
+      { func: daen2(400, 140, 0.01, 3, 380) },
     ],
   },
   { // 171
+    id: 171,
     p: 2,
     cost: 6,
     name: "ハサミショット",
@@ -4986,6 +5212,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 172
+    id: 172,
     p: 2,
     cost: 4,
     name: "オオガマ",
@@ -4995,6 +5222,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 173
+    id: 173,
     p: 2,
     cost: 10,
     name: "ジャグリング",
@@ -5009,6 +5237,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 174
+    id: 174,
     p: 0,
     cost: 1,
     name: "スーパースロー",
@@ -5017,6 +5246,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 175
+    id: 175,
     p: 2,
     cost: 3,
     name: "カカシをよぶ",
@@ -5030,12 +5260,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 176
+    id: 176,
     p: 2,
     cost: 5,
     name: "カカシスター",
     shots: kakashistar(false, 13.5), //済
   },
   { // 177
+    id: 177,
     p: 3,
     cost: 10,
     name: "コメット",
@@ -5077,6 +5309,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 178
+    id: 178,
     p: 2,
     cost: 4,
     name: "フットワーク",
@@ -5085,6 +5318,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 179
+    id: 179,
     p: 2,
     cost: 5,
     name: "フック",
@@ -5093,6 +5327,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 180
+    id: 180,
     p: 2,
     cost: 3,
     name: "コークスクリュー",
@@ -5105,6 +5340,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 181
+    id: 181,
     p: 3,
     cost: 8,
     name: "デンプシーロール",
@@ -5118,18 +5354,21 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 182
+    id: 182,
     p: 10,
     cost: 10,
     name: "サポーター",
     shots: [],
   },
   { // 183
+    id: 183,
     p: 10,
     cost: 10,
     name: "かくれファン",
     shots: [],
   },
   { // 184
+    id: 184,
     p: 2,
     cost: 4,
     name: "ボディガード",
@@ -5150,12 +5389,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 185
+    id: 185,
     p: 10,
     cost: 10,
     name: "バックダンサー",
     shots: [],
   },
   { // 186
+    id: 186,
     p: 0,
     cost: 3,
     name: "リーダーカーブ",
@@ -5164,6 +5405,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 187
+    id: 187,
     p: 2,
     cost: 4,
     name: "デルタゴート",
@@ -5177,6 +5419,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 188
+    id: 188,
     p: 2,
     cost: 4,
     name: "カーブゴート",
@@ -5190,6 +5433,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 189
+    id: 189,
     p: 2,
     cost: 4,
     name: "ゴートボム",
@@ -5203,6 +5447,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 190
+    id: 190,
     p: 0,
     cost: 2,
     name: "ろくろ",
@@ -5211,6 +5456,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 191
+    id: 191,
     p: 1,
     cost: 2,
     name: "せなかのツボ",
@@ -5224,6 +5470,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 192
+    id: 192,
     p: 2,
     cost: 1,
     X: true,
@@ -5267,6 +5514,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 193
+    id: 193,
     p: 1,
     cost: 5,
     name: "モノマネのツボ",
@@ -5280,6 +5528,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 194
+    id: 194,
     p: 0,
     cost: 3,
     name: "イナズマぎり",
@@ -5288,6 +5537,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 195
+    id: 195,
     p: 2,
     cost: 4,
     name: "エックスぎり",
@@ -5297,6 +5547,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 196
+    id: 196,
     p: 2,
     cost: 4,
     name: "ヘビ",
@@ -5317,6 +5568,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 197
+    id: 197,
     p: 3,
     cost: 9,
     catchable: true,
@@ -5326,6 +5578,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 198
+    id: 198,
     p: 2,
     cost: 6,
     name: "ドリルスター",
@@ -5354,6 +5607,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 199
+    id: 199,
     p: 2,
     cost: 4,
     name: "トビウオ",
@@ -5362,6 +5616,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 200
+    id: 200,
     p: 2,
     cost: 4,
     name: "サテライト",
@@ -5408,12 +5663,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 201
+    id: 201,
     p: 2,
     cost: 6,
     name: "ミックススター",
     shots: kakashistar(true, 22), //未
   },
   { // 202
+    id: 202,
     p: 2,
     cost: 4,
     name: "ヘヴィカーブ",
@@ -5422,6 +5679,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 203
+    id: 203,
     p: 0,
     cost: 2,
     name: "ドリルよいどれ",
@@ -5430,6 +5688,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 204
+    id: 204,
     p: 2,
     cost: 3,
     name: "ドリルブーメラン",
@@ -5439,6 +5698,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 205
+    id: 205,
     p: 0,
     cost: 2,
     name: "オバケよいどれ",
@@ -5447,6 +5707,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 206
+    id: 206,
     p: 0,
     cost: 2,
     name: "オバケドリル",
@@ -5455,6 +5716,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 207
+    id: 207,
     p: 2,
     cost: 4,
     name: "しんかショット",
@@ -5463,6 +5725,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 208
+    id: 208,
     p: 2,
     cost: 4,
     name: "ミラーふうせん",
@@ -5471,6 +5734,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 209
+    id: 209,
     p: 0,
     cost: 3,
     name: "ヘヴィモチ",
@@ -5479,12 +5743,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 210
+    id: 210,
     p: 3,
     cost: 8,
     name: "ドリルラッシュ",
     shots: rush(1, true),
   },
   { // 211
+    id: 211,
     p: 3,
     cost: 1,
     X: true,
@@ -5508,6 +5774,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 212
+    id: 212,
     p: 3,
     cost: 8,
     name: "ムーンエイト",
@@ -5523,6 +5790,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 213
+    id: 213,
     p: 3,
     cost: 6,
     name: "バルーンファイブ'",
@@ -5570,6 +5838,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 214
+    id: 214,
     p: 0,
     cost: 2,
     name: "ツボショットA",
@@ -5581,6 +5850,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 215
+    id: 215,
     p: 2,
     cost: 3,
     name: "せなかのキズ",
@@ -5595,6 +5865,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 216
+    id: 216,
     p: 0,
     cost: 3,
     name: "つぼショットB",
@@ -5604,6 +5875,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 217
+    id: 217,
     p: 0,
     cost: 10,
     name: "ダークマター試",
@@ -5616,6 +5888,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 218
+    id: 218,
     p: 0,
     cost: 2,
     name: "ダークリーダー",
@@ -5627,6 +5900,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 219
+    id: 219,
     p: 2,
     cost: 4,
     name: "ダークゴート",
@@ -5640,14 +5914,16 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 220
+    id: 220,
     p: 0,
-    cost: 0,
+    cost: 1,
     name: "ダークマター",
-    shots: [ //致命的
-      { func: fu1() },
+    shots: [
+      { func: fuwafuwa() },
     ],
   },
   { // 221
+    id: 221,
     p: 0,
     cost: 10,
     name: "ネット",
@@ -5662,6 +5938,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 222
+    id: 222,
     p: 10,
     cost: 10,
     name: "a",
@@ -5670,6 +5947,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 223
+    id: 223,
     p: 1,
     cost: 4,
     name: "くものす",
@@ -5686,6 +5964,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 224
+    id: 224,
     p: 10,
     cost: 10,
     name: "てんめつショット",
@@ -5694,6 +5973,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 225
+    id: 225,
     p: 1,
     cost: 2,
     name: "だましP",
@@ -5702,6 +5982,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 226
+    id: 226,
     p: 2,
     cost: 3,
     name: "ヒトデをよぶ",
@@ -5715,6 +5996,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 227
+    id: 227,
     p: 1,
     cost: 3,
     name: "てっぺきをよぶ",
@@ -5728,36 +6010,42 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 228
+    id: 228,
     p: 1,
     cost: 3,
     name: "かやく",
     shots: kayaku(18, 7, 0, 10),
   },
   { // 229
+    id: 229,
     p: 1,
     cost: 3,
     name: "ドリル",
     shots: kayaku(20, 13, 0, 10, false, true),
   },
   { // 230
+    id: 230,
     p: 1,
     cost: 3,
     name: "オバケ",
     shots: kayaku(22, 11, 200, 10, true),
   },
   { // 231
+    id: 231,
     p: 1,
     cost: 3,
     name: "あわ",
     shots: awabomb(false, false),
   },
   { // 232
+    id: 232,
     p: 1,
     cost: 3,
     name: "へんか1",
     shots: kayaku(6, 7, 0, 5),
   },
   { // 233
+    id: 233,
     p: 1,
     cost: 3,
     name: "へんか2",
@@ -5766,12 +6054,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 234
+    id: 234,
     p: 0,
     cost: 0,
     name: "へんか3", //未
     shots: tubo_spread(6, -1.42, 1.5, 3, 1), //-1.4
   },
   { // 235
+    id: 235,
     p: 1,
     cost: 3,
     name: "へんか4",
@@ -5782,12 +6072,14 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 236
+    id: 236,
     p: 0,
     cost: 0,
     name: "へんか5",
     shots: tubo_spread(8, 1.7, 1.5, 3, 1.5),
   },
   { // 237
+    id: 237,
     p: 1,
     cost: 3,
     name: "へんか6",
@@ -5796,6 +6088,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 238
+    id: 238,
     p: 0,
     cost: 2,
     name: "カカシショット",
@@ -5806,6 +6099,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 239
+    id: 239,
     p: 0,
     cost: 0,
     name: "せなかショット",
@@ -5814,6 +6108,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 240
+    id: 240,
     p: 1,
     cost: 3,
     name: "プチよいどれ",
@@ -5822,6 +6117,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 241
+    id: 241,
     p: 1,
     cost: 3,
     name: "ふりょうよいどれ",
@@ -5830,6 +6126,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 242
+    id: 242,
     p: 2,
     cost: 4,
     name: "クジラツイン",
@@ -5839,6 +6136,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 243
+    id: 243,
     p: 2,
     cost: 4,
     name: "ライオンツイン",
@@ -5848,6 +6146,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 244
+    id: 244,
     p: 0,
     cost: 2,
     name: "子分ショット",
@@ -5856,6 +6155,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 245
+    id: 245,
     p: 0,
     cost: 2,
     name: "デルタ子分ショット",
@@ -5885,6 +6185,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 246
+    id: 246,
     p: 0,
     cost: 2,
     name: "カーブ子分ショット",
@@ -5893,20 +6194,23 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 247
+    id: 247,
     p: 0,
     cost: 2,
     name: "タマゴショット",
     shots: [
-      { func: dFunc(0, 8.8, 1.5) },
+      { func: dFunc(0, 12, 1.5) },
     ],
   },
   { // 248
+    id: 248,
     p: 0,
     cost: 2,
     name: "タマゴ火薬",
     shots: eggbomb(0.7),
   },
   { // 249
+    id: 249,
     p: 1,
     cost: 3,
     name: "オバケボーイ",
@@ -5915,6 +6219,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 250
+    id: 250,
     p: 1,
     cost: 3,
     name: "モグラボーイ",
@@ -5923,6 +6228,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 251
+    id: 251,
     p: 1,
     cost: 3,
     name: "クジラボディ",
@@ -5931,6 +6237,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 252
+    id: 252,
     p: 1,
     cost: 3,
     name: "ナメボディ",
@@ -5939,6 +6246,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 253
+    id: 253,
     p: 1,
     cost: 3,
     name: "シシボディ",
@@ -5947,6 +6255,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 254
+    id: 254,
     p: 1,
     cost: 3,
     name: "ウサギボーイ",
@@ -5955,6 +6264,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 255
+    id: 255,
     p: 1,
     cost: 3,
     name: "ダークゴート中身",
@@ -6030,6 +6340,7 @@ export const skill_list: SkillDef[] = [
     ],
   },
   { // 256
+    id: 256,
     p: 1,
     cost: 3,
     name: "ゴートボム中身",
@@ -6041,6 +6352,90 @@ export const skill_list: SkillDef[] = [
       { func: dCurve(-0.8 * Math.PI, -0.00615 * Math.PI, 1.5, 4, [0, -5]) },
     ],
   },
+  { // 257
+    id: 257,
+    p: 0,
+    cost: 3,
+    name: "よいどれカーブ",
+    shots: [ //未
+      { func: curveyoidore(), delay: 0 },
+    ],
+  },
+  { // 258
+    id: 258,
+    p: 3,
+    cost: 8,
+    name: "カーブラッシュ",
+    shots: curverush(80 / 71),
+  },
+  { // 259
+    id: 259,
+    p: 1,
+    cost: 3,
+    name: "プチカーブよいどれ",
+    shots: [
+      { func: curveyoidore(0.45, 1.5) },
+    ],
+  },
+  { // 260
+    id: 260,
+    p: 1,
+    cost: 5,
+    name: "あくとうをよぶ",
+    shots: [
+      {
+        func: effect((p) => {
+          p.isme && p.parent.game.setStruct(p.parent.game.me, 39);
+        }),
+        delay: 0,
+      },
+    ],
+  },
+  { // 261
+    id: 261,
+    p: 1,
+    cost: 3,
+    name: "ファンタボディ",
+    shots: [
+      { func: dFunc(0, 7.2, 7.5), obake: true },
+    ],
+  },
+  { // 262
+    id: 262,
+    p: 2,
+    cost: 7,
+    name: "ダンス",
+    shots: [
+      {
+        func: effect((p) => {
+          p.isme && p.parent.game.setStruct(p.parent.game.me, 34, undefined, { x: 50 });
+          p.isme && p.parent.game.setStruct(p.parent.game.me, 35, undefined, { x: -70 });
+          p.isme && p.parent.game.setStruct(p.parent.game.me, 36, undefined, { x: 30 });
+          p.isme && p.parent.game.setStruct(p.parent.game.me, 37, undefined, { x: -10 });
+        }),
+        delay: 0,
+      },
+    ],
+  },
+  { // 263
+    id: 263,
+    p: 0,
+    cost: 2,
+    name: "子ヒツジショット",
+    shots: [
+      { func: fuwafuwa(1.5, 0.5)},
+    ],
+  },
+  { // 264
+    id: 264,
+    p: 0,
+    cost: 0,
+    name: "子ヒツジショット",
+    shots: [
+      { func: fuwa(10 * Math.sin(22 * Math.PI / 180), 10 * Math.cos(22 * Math.PI / 180), 5.0, 0, 60, 3, 0, 0)},
+    ],
+  },
+
   /* {//
 
         p: 0, cost: 0, name: "チャージ", shots: [ //未
@@ -6060,12 +6455,19 @@ export const skill_list: SkillDef[] = [
         ]
     },*/
 ];
+const skillMap = new Map(skill_list.map((s) => [s.id, s]));
+export function skillById(id: number): SkillDef {
+  const skill = skillMap.get(id);
+  if (!skill) throw new Error(`unknown skill id: ${id}`);
+  return skill;
+}
+
 export const chara_list: CharaDef[] = [
   {
     name: "ヒトデせいじん",
     desc: "バランスのとれた使いやすいやつ！",
     skill1: [0, 84],
-    skill2: [1, 85, 198, 199, 200, 201], //226
+    skill2: [1, 85, 198, 199, 200, 201, 226], //226
     skill3: [2, 86], // 2, 86, 87
   },
   {
@@ -6120,9 +6522,9 @@ export const chara_list: CharaDef[] = [
   {
     name: "ヒツジせいじん",
     desc: "ふわふわしててもあたればちめいしょうだ！",
-    skill1: [0], //24, 116
-    skill2: [1], //25, 117, 118
-    skill3: [2], //26, 119
+    skill1: [24], //24, 116
+    skill2: [25], //25, 117, 118
+    skill3: [26], //26, 119
   },
   {
     name: "イカせいじん",
@@ -6169,9 +6571,9 @@ export const chara_list: CharaDef[] = [
   {
     name: "カピバラせいじん",
     desc: "おだやかな性格でともだちが多い！",
-    skill1: [45, 146, 203, 205],
-    skill2: [46, 147, 148],
-    skill3: [47, 149, 210],
+    skill1: [45, 146, 203, 205, 257],
+    skill2: [46, 147, 148, 260],
+    skill3: [47, 149, 210, 258],
   },
   {
     name: "ムーンせいじん",
@@ -6234,7 +6636,7 @@ export const chara_list: CharaDef[] = [
     desc: "じぶんの手は汚さない宇宙のトップアイドルだ！",
     skill1: [72], //72, 182
     skill2: [73, 184], //73, 183, 184
-    skill3: [74], //74, 185
+    skill3: [74, 262], //74, 185
   },
   {
     name: "ヤギせいじん",
@@ -6254,7 +6656,7 @@ export const chara_list: CharaDef[] = [
     name: "ペルセウスせいじん",
     desc: "あらゆる武器をつかいこなすウェポンマスターだ！",
     skill1: [81, 194],
-    skill2: [82, 195, 196], //82, 195, 196, 215
+    skill2: [82, 195, 196, 215], //82, 195, 196, 215
     skill3: [83, 197],
   },
   /*
@@ -6298,11 +6700,39 @@ function yoidore(
     6: dFunc(dx6 * s, dy6 * s, size, add, [x, y]),
   }, 7);
 }
-
-function switchdamashi(s = 16.6) {
+function curveyoidore(
+  s = 1,
+  size = 3,
+  dx1 = 3.4,
+  dx2 = -4.6,
+  dx3 = 8,
+  dx4 = -6.9,
+  dx5 = -2.8,
+  dx6 = 6.6,
+  dx7 = 2.5,
+  dy1 = 18.8125,
+  dy2 = 18.35,
+  dy3 = 17.3,
+  dy4 = 18.13,
+  dy5 = 19.55,
+  dy6 = 17.92,
+  dy7 = 19.3,
+  [x, y] = [0, 0],
+) {
   return syuki({
-    0: damashi(s, 0, 3, 1.7 * s / 16.6),
-    1: damashi(s, 1, 3, 1.7 * s / 16.6),
+    0: yoic(dx7 * s, 0.98, 0.93, dy7 * s, size, [x, y]),
+    1: yoic(dx1 * s, 0.98, 0.93, dy1 * s, size, [x, y]),
+    2: yoic(dx2 * s, 0.98, 0.93, dy2 * s, size, [x, y]),
+    3: yoic(dx3 * s, 0.98, 0.93, dy3 * s, size, [x, y]),
+    4: yoic(dx4 * s, 0.98, 0.93, dy4 * s, size, [x, y]),
+    5: yoic(dx5 * s, 0.98, 0.93, dy5 * s, size, [x, y]),
+    6: yoic(dx6 * s, 0.98, 0.93, dy6 * s, size, [x, y]),
+  }, 7);
+}
+function switchdamashi(s = 17) {
+  return syuki({
+    0: damashi(s, 0, 3, 1.7 * s / 17),
+    1: damashi(s, 1, 3, 1.7 * s / 17),
   }, 2);
 }
 function fuiuchi() {
@@ -6319,51 +6749,170 @@ function fuiuchi() {
     9: curve(0, 1, 5, 2.5),
   }, 10);
 }
-/*function shinka() {
-    return syuki({
-        1: dFunc(0, 8.55, 1.5),
-        2: curve(0.15, 1, 8.55, 1.5),
-        3: curve(0.3, 1, 8.55, 1.5),
-        4: fusen(0, 8.55, 1.5, 4),
-        5: fusen(0, 8.55, 1.5, 7),
-        6: fusen(0, 8.55, 1.5, 10),
-        7: fusen(0, 8.55, 1.5, 13),
-        8: fusen(0, 8.55, 1.5, 16),
-        9: fusen(0, 8.55, 1.5, 19),
-        10: fusen(0, 8.55, 1.5, 23),
-        11: fusen(0, 8.55, 1.5, 27),
-        12: fusen(0, 8.55, 1.5, 31),
-        13: fusen(0, 8.55, 1.5, 35),
-        14: fusen(0, 8.55, 1.5, 39),
-        15: fusen(0, 8.55, 1.5, 43),
-        16: fusen(0, 8.55, 1.5, 43),
-        17: fusen(0, 8.55, 1.5, 43),
-        18: fusen(0, 8.55, 1.5, 43),
-        19: fusen(0, 8.55, 1.5, 43),
-        20: fusen(0, 8.55, 1.5, 43),
-        21: fusen(0, 8.55, 1.5, 43),
-        22: fusen(0, 8.55, 1.5, 43),
-        23: fusen(0, 8.55, 1.5, 43),
-        24: fusen(0, 8.55, 1.5, 43),
-        25: fusen(0, 8.55, 1.5, 43),
-        26: fusen(0, 8.55, 1.5, 43),
-        27: fusen(0, 8.55, 1.5, 43),
-        28: fusen(0, 8.55, 1.5, 43),
-        29: fusen(0, 8.55, 1.5, 43),
-        30: fusen(0, 8.55, 1.5, 43),
-        31: fusen(0, 8.55, 1.5, 43),
-        32: fusen(0, 8.55, 1.5, 43),
-        33: fusen(0, 8.55, 1.5, 43),
-        34: fusen(0, 8.55, 1.5, 43),
-        35: fusen(0, 8.55, 1.5, 43),
-        36: fusen(0, 8.55, 1.5, 43),
-        37: fusen(0, 8.55, 1.5, 43),
-        38: fusen(0, 8.55, 1.5, 43),
-        39: fusen(0, 8.55, 1.5, 43),
-        0: fusen(0, 8.55, 1.5, 100),
-    }, 40)
-}*/
-
+function fuwafuwa(size = 3, puchi = 1) {
+  return syuki({
+    1:  fuwa(0, 6.2, -0.55, 0, 40 * puchi, size), //dx,dy,°(回転),°(初期),半径,size 正面0°,左回り正
+    2:  fuwa(0, 6.2, -0.9, 0, 65 * puchi, size),
+    3:  fuwa(0, 6.2, -0.4, 0, 40 * puchi, size),
+    4:  fuwa(0, 6.2, -0.51, 0, 65 * puchi, size),
+    5:  fuwa(0, 6.2, -0.83, 0, 40 * puchi, size),
+    6:  fuwa(0, 6.2, -0.38, 0, 65 * puchi, size, 30, 2),
+    7:  fuwa(0, 6.2, -0.49, 0, 40 * puchi, size),
+    8:  fuwa(0, 6.2, -0.58, 0, 65 * puchi, size),
+    9:  fuwa(0, 6.2, -0.95, 0, 40 * puchi, size),
+    10: fuwa(0, 6.2, -0.47, 0, 65 * puchi, size),
+    11: fuwa(0, 6.2, -0.43, 0, 40 * puchi, size),
+    12: fuwa(0, 6.2, -0.72, 0, 65 * puchi, size),
+    13: fuwa(0, 6.2, -0.33, 0, 40 * puchi, size),
+    0:  fuwa(0, 6.2, -0.7, 0, 65 * puchi, size),
+  }, 14);
+}
+function fuwastar1(size = 5) {
+  return syuki({
+    1:  fuwa(0, 20, -0.55, 0, 60 , size, 0, 0),
+    2:  fuwa(0, 20, 0.4, 0, 95 , size, 0, 0),
+    3:  fuwa(0, 20, -0.4, 0, 60 , size, 0, 0),
+    4:  fuwa(0, 20, 0.51, 0, 95 , size, 0, 0),
+    5:  fuwa(0, 20, -0.3, 0, 60 , size, 0, 0),
+    6:  fuwa(0, 20, 0.38, 0, 95 , size, 0, 0),
+    7:  fuwa(0, 20, -0.49, 0, 60 , size, 0, 0),
+    8:  fuwa(0, 20, -0.58, 0, 95 , size, 0, 0),
+    9:  fuwa(0, 20, 0.45, 0, 60 , size, 0, 0),
+    10: fuwa(0, 20, -0.47, 0, 95 , size, 0, 0),
+    11: fuwa(0, 20, -0.43, 0, 60 , size, 0, 0),
+    12: fuwa(0, 20, -0.32, 0, 95 , size, 0, 0),
+    13: fuwa(0, 20, 0.33, 0, 60 , size, 0, 0),
+    0:  fuwa(0, 20, 0.5, 0, 95 , size, 0, 0),
+  }, 14);
+}
+function fuwastar2(size = 3, s = 20, kaku = 22) {
+  return syuki({
+    2:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.75, 0, 60 , size, 0, 0),
+    3:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -1.1, 0, 95 , size, 0, 0),
+    4:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.6, 0, 60 , size, 0, 0),
+    5:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.71, 0, 95 , size, 0, 0),
+    6:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -1.03, 0, 60 , size, 0, 0),
+    7:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.58, 0, 95 , size, 0, 0),
+    8:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.69, 0, 60 , size, 0, 0),
+    9:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.78, 0, 95 , size, 0, 0),
+    10:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -1.15, 0, 60 , size, 0, 0),
+    11: fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.67, 0, 95 , size, 0, 0),
+    12: fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.63, 0, 60 , size, 0, 0),
+    13: fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.92, 0, 95 , size, 0, 0),
+    0: fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.53, 0, 60 , size, 0, 0),
+    1:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.9, 0, 95 , size, 0, 0),
+  }, 14);
+}
+function fuwastar3(size = 3, s = 20, kaku = 22) {
+  return syuki({
+    3:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.35, 0, 60 , size, 0, 0),
+    4:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.6, 0, 95 , size, 0, 0),
+    5:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.8, 0, 60 , size, 0, 0),
+    6:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.61, 0, 95 , size, 0, 0),
+    7:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.73, 0, 60 , size, 0, 0),
+    8:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.48, 0, 95 , size, 0, 0),
+    9:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.59, 0, 60 , size, 0, 0),
+    10:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.98, 0, 95 , size, 0, 0),
+    11:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 1.95, 0, 60 , size, 0, 0),
+    12: fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.87, 0, 95 , size, 0, 0),
+    13: fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.33, 0, 60 , size, 0, 0),
+    0: fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.42, 0, 95 , size, 0, 0),
+    1: fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 1.3, 0, 60 , size, 0, 0),
+    2:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 1.1, 0, 95 , size, 0, 0),
+  }, 14);
+}
+function fuwastar4(size = 3, s = 20, kaku = 40) {
+  return syuki({
+    4:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.5, 0, 60 , size, 0, 0),
+    5:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.5, 0, 95 , size, 0, 0),
+    6:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.8, 0, 60 , size, 0, 0),
+    7:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.31, 0, 95 , size, 0, 0),
+    8:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -1.53, 0, 60 , size, 0, 0),
+    9:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.48, 0, 95 , size, 0, 0),
+    10:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.49, 0, 60 , size, 0, 0),
+    11:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+           , -0.58, 0, 95 , size, 0, 0),
+    12:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.95, 0, 60 , size, 0, 0),
+    13: fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.67, 0, 95 , size, 0, 0),
+    0: fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.83, 0, 60 , size, 0, 0),
+    1: fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.72, 0, 95 , size, 0, 0),
+    2: fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.33, 0, 60 , size, 0, 0),
+    3:  fuwa(s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , -0.7, 0, 95 , size, 0, 0),
+  }, 14);
+}
+function fuwastar5(size = 3, s = 20, kaku = 40) {
+  return syuki({
+    5:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.55, 0, 60 , size, 0, 0),
+    6:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.9, 0, 95 , size, 0, 0),
+    7:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 1.4, 0, 60 , size, 0, 0),
+    8:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.51, 0, 95 , size, 0, 0),
+    9:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.83, 0, 60 , size, 0, 0),
+    10:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 1.28, 0, 95 , size, 0, 0),
+    11:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.99, 0, 60 , size, 0, 0),
+    12:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.58, 0, 95 , size, 0, 0),
+    13:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.45, 0, 60 , size, 0, 0),
+    0: fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.47, 0, 95 , size, 0, 0),
+    1: fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.43, 0, 60 , size, 0, 0),
+    2: fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.32, 0, 95 , size, 0, 0),
+    3: fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.33, 0, 60 , size, 0, 0),
+    4:  fuwa(-s * Math.sin(kaku * Math.PI / 180) * 0.9, s * Math.cos(kaku * Math.PI / 180)
+            , 0.7, 0, 95 , size, 0, 0),
+  }, 14);
+}
 function shinka(): MoveFunc {
   return function (t, extra) {
     switch (extra?.count || 0) {
@@ -6540,6 +7089,95 @@ function rush(
       func: syuki({
         1: dFunc(dx1 * s, dy1 * s, size, add, [x, y]),
         0: dFunc(-dx1 * s, dy1 * s, size, add, [x, y]),
+      }, 2),
+      delay: 975,
+      drill,
+    });
+  }
+  return a;
+}
+function curverush(
+  s = 17.85 / 18.8125,
+  drill = false,
+  dx1 = 3.4,
+  dx2 = -4.6 * 18.8125 / 18.35,
+  dx3 = 8 * 18.8125 / 17.3,
+  dx4 = -6.9 * 18.8125 / 18.13,
+  dx5 = -2.8 * 18.8125 / 19.55,
+  dx6 = 6.6 * 18.8125 / 17.92,
+  dx7 = 2.5 * 18.8125 / 19.3,
+  dy1 = 18.8125,
+  dy2 = 18.8125,
+  dy3 = 18.8125,
+  dy4 = 18.8125,
+  dy5 = 18.8125,
+  dy6 = 18.8125,
+  dy7 = 18.8125,
+  size = 3,
+  [x, y] = [0, 0],
+) {
+  const a: ShotDef[] = [];
+  {
+    a.push({
+      func: syuki({
+        1: yoic(dx1 * s, 0.98, 0.93, dy1 * s, size, [x, y]),
+        0: yoic(-dx1 * s, 0.98, 0.93, dy1 * s, size, [x, y]),
+      }, 2),
+      delay: 100,
+      drill,
+    });
+    a.push({
+      func: syuki({
+        1: yoic(dx2 * s, 0.98, 0.93, dy2 * s, size, [x, y]),
+        0: yoic(-dx2 * s, 0.98, 0.93, dy2 * s, size, [x, y]),
+      }, 2),
+      delay: 225,
+      drill,
+    });
+    a.push({
+      func: syuki({
+        1: yoic(dx3 * s, 0.98, 0.93, dy3 * s, size, [x, y]),
+        0: yoic(-dx3 * s, 0.98, 0.93, dy3 * s, size, [x, y]),
+      }, 2),
+      delay: 350,
+      drill,
+    });
+    a.push({
+      func: syuki({
+        1: yoic(dx4 * s, 0.98, 0.93, dy4 * s, size, [x, y]),
+        0: yoic(-dx4 * s, 0.98, 0.93, dy4 * s, size, [x, y]),
+      }, 2),
+      delay: 475,
+      drill,
+    });
+    a.push({
+      func: syuki({
+        1: yoic(dx5 * s, 0.98, 0.93, dy5 * s, size, [x, y]),
+        0: yoic(-dx5 * s, 0.98, 0.93, dy5 * s, size, [x, y]),
+      }, 2),
+      delay: 600,
+      drill,
+    });
+    a.push({
+      func: syuki({
+        1: yoic(dx6 * s, 0.98, 0.93, dy6 * s, size, [x, y]),
+        0: yoic(-dx6 * s, 0.98, 0.93, dy6 * s, size, [x, y]),
+      }, 2),
+      delay: 725,
+      drill,
+    });
+    a.push({
+      func: syuki({
+        1: yoic(dx7 * s, 0.98, 0.93, dy7 * s, size, [x, y]),
+        0: yoic(-dx7 * s, 0.98, 0.93, dy7 * s, size, [x, y]),
+      }, 2),
+      delay: 850,
+      drill,
+    });
+    a.push({
+      func: syuki({
+        1: yoic(dx1 * s, 0.98, 0.93, dy1 * s, size, [x, y]),
+        0: yoic(-dx1 * s, 0.98, 0.93, dy1 * s, size, [x, y]),
       }, 2),
       delay: 975,
       drill,
@@ -8784,8 +9422,10 @@ function five(
   drill = false,
   delay = 300,
   obake = false,
+  kaku = 22,
+  kaku2 = 40,
   size = 1,
-  daen = 1,
+  daen = 0.88,
 ) {
   const a: ShotDef[] = [];
   a.push({
@@ -8802,8 +9442,8 @@ function five(
   });
   a.push({
     func: dFunc(
-      s * 0.625 * daen,
-      s * Math.sqrt(39) / 8,
+      s * Math.sin(kaku * Math.PI / 180) * daen,
+      s * Math.cos(kaku * Math.PI / 180),
       3 * size,
       0,
       [0, -10],
@@ -8814,8 +9454,8 @@ function five(
   });
   a.push({
     func: dFunc(
-      s * -0.625 * daen,
-      s * Math.sqrt(39) / 8,
+      -s * Math.sin(kaku * Math.PI / 180) * daen,
+      s * Math.cos(kaku * Math.PI / 180),
       3 * size,
       0,
       [0, -10],
@@ -8826,8 +9466,8 @@ function five(
   });
   a.push({
     func: dFunc(
-      s * 0.375 * daen,
-      s * Math.sqrt(55) / 8,
+      s * Math.sin(kaku2 * Math.PI / 180) * daen,
+      s * Math.cos(kaku2 * Math.PI / 180),
       3 * size,
       0,
       [0, -10],
@@ -8838,8 +9478,8 @@ function five(
   });
   a.push({
     func: dFunc(
-      s * -0.375 * daen,
-      s * Math.sqrt(55) / 8,
+      -s * Math.sin(kaku2 * Math.PI / 180) * daen,
+      s * Math.cos(kaku2 * Math.PI / 180),
       3 * size,
       0,
       [0, -10],
@@ -8927,7 +9567,7 @@ function uzu(
         (q - dr1 * (t - when)) *
         Math.sin((t - when) * Math.PI * kaiten - 1 / 2 * Math.PI),
         -((p - (t - when) * dr1) / 10) *
-          Math.cos((t - when) * Math.PI * kaiten - 1 / 2 * Math.PI) +
+        Math.cos((t - when) * Math.PI * kaiten - 1 / 2 * Math.PI) +
         z + dy * t,
         size,
       ];
@@ -8936,7 +9576,7 @@ function uzu(
       (q - dr2 * (t - when2) - dr1 * (when2 - when)) *
       Math.sin((t - when2) * Math.PI * kaiten - 1 / 2 * Math.PI),
       -((p - (t - when2) * dr2 - dr1 * (when2 - when)) / 10) *
-        Math.cos((t - when2) * Math.PI * kaiten - 1 / 2 * Math.PI) + z + dy * t,
+      Math.cos((t - when2) * Math.PI * kaiten - 1 / 2 * Math.PI) + z + dy * t,
       size,
     ];
   };
@@ -9006,6 +9646,82 @@ function m_spread(r = 1, s = 1) {
       delay: 400,
       drill: true,
     });
+  }
+  return a;
+}
+function fuwa_spread(
+  r = 10,
+  size1 = 3,
+  size2 = 1.5
+) {
+  const a: ShotDef[] = [];
+  for (let i = 0; i < 16; i++) {
+    a.push({
+      func: syuki({
+        1:  fuwa(Math.cos((2 * i + 1) * Math.PI / 16) * r, Math.sin((2 * i + 1) * Math.PI / 16) * r,
+                  -0.5, 0, 60, size1, 0, 0),
+        2:  fuwa(Math.cos((2 * i + 1) * Math.PI / 16) * r, Math.sin((2 * i + 1) * Math.PI / 16) * r,
+                  0.5, 0, 60, size1, 0, 0),
+        3:  fuwa(Math.cos((2 * i + 1) * Math.PI / 16) * r, Math.sin((2 * i + 1) * Math.PI / 16) * r,
+                  0.5, 0, 60, size1, 0, 0),
+        4:  fuwa(Math.cos((2 * i + 1) * Math.PI / 16) * r, Math.sin((2 * i + 1) * Math.PI / 16) * r,
+                  0.5, 0, 60, size1, 0, 0),
+        5:  fuwa(Math.cos((2 * i + 1) * Math.PI / 16) * r, Math.sin((2 * i + 1) * Math.PI / 16) * r,
+                  0.5, 0, 60, size1, 0, 0),
+        6:  fuwa(Math.cos((2 * i + 1) * Math.PI / 16) * r, Math.sin((2 * i + 1) * Math.PI / 16) * r,
+                  0.5, 0, 60, size1, 0, 0),
+        7:  fuwa(Math.cos((2 * i + 1) * Math.PI / 16) * r, Math.sin((2 * i + 1) * Math.PI / 16) * r,
+                  0.5, 0, 60, size1, 0, 0),
+        8:  fuwa(Math.cos((2 * i + 1) * Math.PI / 16) * r, Math.sin((2 * i + 1) * Math.PI / 16) * r,
+                  0.5, 0, 60, size1, 0, 0),
+        9:  fuwa(Math.cos((2 * i + 1) * Math.PI / 16) * r, Math.sin((2 * i + 1) * Math.PI / 16) * r,
+                  0.5, 0, 60, size1, 0, 0),
+        10: fuwa(Math.cos((2 * i + 1) * Math.PI / 16) * r, Math.sin((2 * i + 1) * Math.PI / 16) * r,
+                  0.5, 0, 60, size1, 0, 0),
+        11: fuwa(Math.cos((2 * i + 1) * Math.PI / 16) * r, Math.sin((2 * i + 1) * Math.PI / 16) * r,
+                  0.5, 0, 60, size1, 0, 0),
+        12: fuwa(Math.cos((2 * i + 1) * Math.PI / 16) * r, Math.sin((2 * i + 1) * Math.PI / 16) * r,
+                  0.5, 0, 60, size1, 0, 0),
+        13: fuwa(Math.cos((2 * i + 1) * Math.PI / 16) * r, Math.sin((2 * i + 1) * Math.PI / 16) * r,
+                  0.5, 0, 60, size1, 0, 0),
+        0:  fuwa(Math.cos((2 * i + 1) * Math.PI / 16) * r, Math.sin((2 * i + 1) * Math.PI / 16) * r,
+                  0.5, 0, 60, size1, 0, 0),
+      }, 14)
+    });
+  }
+  for (let i = 0; i < 16; i++) {
+    a.push({
+      func: syuki({
+        1:  fuwa(Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r,
+                  -0.5, 0, 60, size2, 0, 0),
+        2:  fuwa(Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r,
+                  0.5, 0, 60, size2, 0, 0),
+        3:  fuwa(Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r,
+                  0.5, 0, 60, size2, 0, 0),
+        4:  fuwa(Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r,
+                  0.5, 0, 60, size2, 0, 0),
+        5:  fuwa(Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r,
+                  0.5, 0, 60, size2, 0, 0),
+        6:  fuwa(Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r,
+                  0.5, 0, 60, size2, 0, 0),
+        7:  fuwa(Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r,
+                  0.5, 0, 60, size2, 0, 0),
+        8:  fuwa(Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r,
+                  0.5, 0, 60, size2, 0, 0),
+        9:  fuwa(Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r,
+                  0.5, 0, 60, size2, 0, 0),
+        10: fuwa(Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r,
+                  0.5, 0, 60, size2, 0, 0),
+        11: fuwa(Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r,
+                  0.5, 0, 60, size2, 0, 0),
+        12: fuwa(Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r,
+                  0.5, 0, 60, size2, 0, 0),
+        13: fuwa(Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r,
+                  0.5, 0, 60, size2, 0, 0),
+        0:  fuwa(Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r,
+                  0.5, 0, 60, size2, 0, 0),
+      }, 14)
+    })
   }
   return a;
 }
@@ -9137,7 +9853,7 @@ function nazospread(r = -1) {
   }
   return a;
 }
-/* 試作置き場 */
+// 試作置き場
 /*
 {// 164
 p: 10, cost: 0, name: "試うずしお", shots: [ //未

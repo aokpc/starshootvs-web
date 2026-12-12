@@ -1,10 +1,10 @@
 import { PIXI } from "./pixi.ts";
 import { Box } from "./Box.ts";
-import { textureSet, parse, app, boxsize, shot_speed } from "./game.ts";
-import type { Star, MoveFunc, ShotDef, SkillDef } from "./types.ts";
+import { app, boxsize, parse, shot_speed, textureSet } from "./state.ts";
+import { every } from "./tick.ts";
+import type { MoveFunc, ShotDef, SkillDef, Star } from "./types.ts";
 
-import { Game } from "./game.ts";
-
+import type { Game } from "./game.ts";
 
 export class Skill {
   id: number;
@@ -45,7 +45,7 @@ export class Shot {
   t: number;
   undrils: Box[];
   star: Star;
-  _id: number;
+  _id: () => void;
   x: number = 0;
   y: number = 0;
   removed: boolean = false;
@@ -92,7 +92,7 @@ export class Shot {
     this.t = 0;
     this.undrils = [];
     this.star = star;
-    this._id = setInterval(() => {
+    this._id = every(25, () => {
       if (parent.game.delete_box) {
         return this.remove();
       }
@@ -106,7 +106,10 @@ export class Shot {
         y = this.by - my;
       }
       if (this.enemy.ishit(x, y, 15 + s * 7 / 2)) this.enemy.hit(1, this);
-      if (star.ishit(x, y, 25 + s * 7 / 2) && this.t > 10 && this.parent.define.catchable) {
+      if (
+        star.ishit(x, y, 25 + s * 7 / 2) && this.t > 10 &&
+        this.parent.define.catchable
+      ) {
         star.hit(1, this);
         this.remove();
       }
@@ -143,28 +146,26 @@ export class Shot {
             }
           }
         }
-        // 
+        //
       }
-      if (x < 710 || x > -10 || y > -10 || y < 1010) {
+      if (x < 710 && x > -10 && y > -10 && y < 1010) {
         if (this.graphics) {
           this.graphics.clear();
           if (def.obake && (this.by - my) > (1200 - parent.game.me.st.y)) {
             if (this.isme) {
               this.graphics.beginFill(
                 this.color,
-                (this.t) < 20
-                  ? 1 - (this.t / 40)
-                  : 0.5
+                (this.t) < 20 ? 1 - (this.t / 40) : 0.5,
               );
             } else {
               this.graphics.beginFill(
                 this.color,
-                (this.t) < 20 ? 1 - (this.t / 20) : 0.01
+                (this.t) < 20 ? 1 - (this.t / 20) : 0.01,
               );
             }
           } else {
             this.graphics.beginFill(
-              this.color
+              this.color,
             );
           }
           if (def.drill) {
@@ -172,14 +173,14 @@ export class Shot {
               parse(x - s * 7 / 2 * (Math.abs(Math.sin(this.t / 5)))),
               parse(y - s * 7 / 2),
               parse(s * 7 * (Math.abs(Math.sin(this.t / 5)))), //6 回転
-              parse(s * 7)
+              parse(s * 7),
             );
           } else {
             this.graphics.drawRect(
               parse(x - s * 7 / 2),
               parse(y - s * 7 / 2),
               parse(s * 7),
-              parse(s * 7)
+              parse(s * 7),
             );
           }
           this.graphics.endFill();
@@ -201,10 +202,10 @@ export class Shot {
       this.x = x;
       this.y = y;
       this.t += shot_speed;
-    }, 25);
+    });
   }
   remove() {
-    clearInterval(this._id);
+    this._id();
     if (this.graphics) {
       app.stage.removeChild(this.graphics);
     }

@@ -6,7 +6,7 @@ export interface BattleLog {
   enemyName: string;
   myChara: number;
   enemyChara: number;
-  // カスタムせいじんのコード (Skin1+Skin2)。使っていなければ無し
+  // カスタムせいじんのコード (1枚目のみ)。使っていなければ無し
   myCustom?: string;
   enemyCustom?: string;
   // 決まり手: 倒されたshotの親スキルの名前

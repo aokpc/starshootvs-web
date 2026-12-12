@@ -145,9 +145,8 @@
             if ((bits.match(/1/g) || []).length <= 32) bits = "1".repeat(256);
             return bits;
         };
-        const drawCustom = (canvas, frame) => {
-            const codes = canvas.dataset.code.split("+");
-            const bits = decodeSkin(codes[frame % codes.length]);
+        const drawCustom = (canvas) => {
+            const bits = decodeSkin(canvas.dataset.code.split("+")[0]);
             const ctx = canvas.getContext("2d");
             ctx.clearRect(0, 0, 16, 16);
             ctx.fillStyle = canvas.dataset.color;
@@ -160,7 +159,7 @@
         // customがあればカスタムせいじん、なければキャラ画像。負けた側は90度回転
         const img = (i, custom, color, loser) => {
             const cls = loser ? ' class="loser"' : "";
-            if (custom && custom.split("+").length === 2) {
+            if (custom) {
                 return `<canvas${cls} width="16" height="16" data-code="${esc(custom)}" data-color="${color}"></canvas>`;
             }
             return stars[i] ? `<img${cls} src="/img/${stars[i]}1.png" alt="">` : "";
@@ -191,12 +190,8 @@
             </div>`;
             list.appendChild(card);
         }
-        // カスタムせいじんを描画し、2枚を1秒ごとに切り替える
-        let frame = 0;
-        const drawAll = () => document.querySelectorAll("canvas[data-code]")
-            .forEach((c) => drawCustom(c, frame));
-        drawAll();
-        setInterval(() => { frame++; drawAll(); }, 1000);
+        // カスタムせいじんを描画 (1枚のみ、切り替えなし)
+        document.querySelectorAll("canvas[data-code]").forEach(drawCustom);
     </script>
 </body>
 

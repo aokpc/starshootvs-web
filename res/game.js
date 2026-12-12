@@ -12693,8 +12693,8 @@ class Game {
                 enemyName: this.enemyName || "プレイヤー2",
                 myChara: this.me.i,
                 enemyChara: this.enemy.i,
-                myCustom: this.me.custom.length === 2 ? this.me.custom.join("+") : undefined,
-                enemyCustom: this.enemy.custom.length === 2 ? this.enemy.custom.join("+") : undefined,
+                myCustom: this.me.custom.length === 2 ? this.me.custom[0] : undefined,
+                enemyCustom: this.enemy.custom.length === 2 ? this.enemy.custom[0] : undefined,
                 finishSkill,
                 durationSec: Math.round((Date.now() - this.battleStartAt) / 1000)
             });

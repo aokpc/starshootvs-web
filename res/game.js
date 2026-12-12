@@ -10918,12 +10918,6 @@ const UI_HTML = `<style>
 <h1 id="status"
     class="st-53"> <!--探しています・・・色-->
 </h1>
-<h1 id="emojim"
-    class="st-54"> 
-</h1>
-<h1 id="emojie"
-    class="st-55">
-</h1>
 
 <div id="vs" class="st-56">
   <div class="st-57">
@@ -11843,6 +11837,17 @@ async function start(i, skill, code) {
         "❤️"
     ]);
 }
+function makeEmojiText() {
+    const text = new PIXI.Text({
+        text: "",
+        style: {
+            fontSize: 48,
+            fill: 0xffffff
+        }
+    });
+    text.anchor.set(0.5);
+    return text;
+}
 class Game {
     emojis;
     start;
@@ -11923,7 +11928,7 @@ class Game {
             cost: 0,
             cost_gage: document.getElementById("mcost"),
             cost_txt: document.getElementById("mcostxt"),
-            emoji: document.getElementById("emojim"),
+            emoji: makeEmojiText(),
             hit: ()=>{},
             ishit: (x, y, r = 35)=>{
                 return (x <= this.me.st.position && x > this.me.st.position - r || x > this.me.st.position && x < this.me.st.position + r) && (y < this.me.st.y && y > this.me.st.y - r || y > this.me.st.y && y < this.me.st.y + r);
@@ -11976,7 +11981,7 @@ class Game {
             cost: 0,
             cost_gage: document.getElementById("ecost"),
             cost_txt: document.getElementById("ecostxt"),
-            emoji: document.getElementById("emojie"),
+            emoji: makeEmojiText(),
             hit: ()=>{},
             ishit: (x, y, r = 35)=>{
                 r += 10;
@@ -12218,6 +12223,7 @@ class Game {
         Star.tint = RGB_ME;
         this.me.star = Star;
         app.stage.addChild(Star);
+        app.stage.addChild(this.me.emoji);
         let move = 0;
         this.me._anime?.();
         this.me._anime = every(1000, ()=>{
@@ -12330,6 +12336,9 @@ class Game {
             Star.height = parse(this.me.h);
             Star.x = parse(this.me.st.position);
             Star.y = parse(this.me.st.y);
+            this.me.emoji.x = Star.x;
+            this.me.emoji.y = parse(this.me.st.y - 80);
+            this.me.emoji.scale.set(parse(64) / 48);
         });
         this.me.hit = (s, by)=>{
             if (s == 1 && this.start == 1 && by && by.enemy == this.me) {
@@ -12361,21 +12370,24 @@ class Game {
     }
     emojiuse;
     emojiBegin(star, emoji) {
+        emoji = [
+            ...emoji
+        ].slice(0, 2).join("");
         if (star == this.me && this.start) {
             if (!this.emojiuse) return;
             this.emojiuse = false;
-            this.me.emoji.innerText = emoji;
+            this.me.emoji.text = emoji;
             setTimeout(()=>{
-                this.me.emoji.innerText = "";
+                this.me.emoji.text = "";
                 this.emojiuse = true;
             }, 2000);
             this.gs.send({
                 emoji
             });
         } else if (star == this.enemy) {
-            this.enemy.emoji.innerText = emoji;
+            this.enemy.emoji.text = emoji;
             setTimeout(()=>{
-                this.enemy.emoji.innerText = "";
+                this.enemy.emoji.text = "";
             }, 2000);
         }
     }
@@ -12535,6 +12547,7 @@ class Game {
         Star.tint = RGB_ENEMY;
         this.enemy.star = Star;
         app.stage.addChild(Star);
+        app.stage.addChild(this.enemy.emoji);
         let move = 0;
         this.enemy._anime?.();
         this.enemy._anime = every(1000, ()=>{
@@ -12572,6 +12585,9 @@ class Game {
             Star.height = parse(this.enemy.h);
             Star.x = parse(700 - this.enemy.st.position);
             Star.y = parse(1000 - this.enemy.st.y);
+            this.enemy.emoji.x = Star.x;
+            this.enemy.emoji.y = parse(1000 - this.enemy.st.y + 80);
+            this.enemy.emoji.scale.set(parse(64) / 48);
         });
     }
     showRestart() {

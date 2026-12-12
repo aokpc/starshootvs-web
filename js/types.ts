@@ -156,7 +156,7 @@ export interface Star {
   h: number;
   cost_gage: HTMLElement;
   cost_txt: HTMLElement;
-  emoji: HTMLElement;
+  emoji: PIXI.Text;
   cost: number;
   hit: (type: 1 | 2, by?: Shot) => void;
   ishit: (x: number, y: number, range: number) => boolean;

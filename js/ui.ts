@@ -122,12 +122,6 @@ export const UI_HTML = `<style>
 <h1 id="status"
     class="st-53"> <!--探しています・・・色-->
 </h1>
-<h1 id="emojim"
-    class="st-54"> 
-</h1>
-<h1 id="emojie"
-    class="st-55">
-</h1>
 
 <div id="vs" class="st-56">
   <div class="st-57">

@@ -3,6 +3,9 @@
 .center { text-align: center; }
 .logo { width: 500px; }
 .heading { text-align: center;font-size: 30px; }
+.st-5 { margin: 0;overflow: hidden;background-color: #ccc; }
+.st-6 { width: 100vw;height: 149vw;overflow: hidden; }
+.st-7 { width: 150vw;height: 214.2vw;transform:scale(0.66);-o-transform:scale(0.66);-webkit-transform:scale(0.66);-moz-transform:scale(0.55);-ms-transform:scale(0.66);transform-origin:0 0;-o-transform-origin:0 0;-webkit-transform-origin:0 0;-moz-transform-origin:0 0;-ms-transform-origin:0 0; }
 .chara-btn { background-color: #0000; }
 .chara-img {
     width: calc(100vw / 14 - 18px);
@@ -51,14 +54,12 @@
 .st-51 { text-align: center;width: 100vw;height: 3vh; font-size: 2.5vh;position: absolute;bottom:0;left: 0vw;color: #fffc }
 .st-52 { height: 100vh; width: 70vh;margin-left: auto; margin-right: auto; }
 .st-53 { width:100vw; text-align: center; user-select: none; display: block; font-size: 2.5vh; position: absolute;top:50vh;right: 0;color: #fffc; }
-.st-54 { width:100vw; text-align: center; user-select: none; display: block; font-size: 2.5vh; position: absolute;top:75vh;right: 0;color: #29B6F6; }
-.st-55 { width:100vw; text-align: center; user-select: none; display: block; font-size: 2.5vh; position: absolute;top:25vh;right: 0;color: #EF5350; }
 .st-56 { display:none; position:absolute; top:32vh; left:0; width:100vw; z-index:10; pointer-events:none; }
 .st-57 { background-color:#e53935; color:#fff; font-size:4vh; padding:1vh 3vw; text-align:right; }
 .st-58 { text-align:center; font-size:9vh; font-weight:1000; color:#fff; text-shadow:4px 4px 0 #000; margin:-4.5vh 0; }
 .st-59 { background-color:#29B6F6; color:#fff; font-size:4vh; padding:1vh 3vw; }
 
 /* 対戦UIの文字はFZ (デフォルトは通常フォント) */
-.g, #status, #emojim, #emojie, #mcostxt, #ecostxt, #vs {
+.g, #status, #mcostxt, #ecostxt, #vs {
     font-family: "FZ", 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }

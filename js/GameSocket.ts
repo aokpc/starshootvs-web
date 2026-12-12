@@ -54,6 +54,14 @@ export class GameSocket {
     if (out.struct?.on !== undefined) {
       out.struct = { ...out.struct, on: this._socket.toPeerTime(out.struct.on) };
     }
+    if (out.shotDel) {
+      // skillIdは発射時刻(on)なので相手の時計に変換しないと
+      // 受信側のskillsキー(skillBegin.on変換済み)と一致しない
+      out.shotDel = {
+        ...out.shotDel,
+        skillId: this._socket.toPeerTime(out.shotDel.skillId),
+      };
+    }
     if (out.skillstruct?.on !== undefined) {
       out.skillstruct = {
         ...out.skillstruct,

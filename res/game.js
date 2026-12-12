@@ -9529,6 +9529,12 @@ class GameSocket {
                 on: this._socket.toPeerTime(out.struct.on)
             };
         }
+        if (out.shotDel) {
+            out.shotDel = {
+                ...out.shotDel,
+                skillId: this._socket.toPeerTime(out.shotDel.skillId)
+            };
+        }
         if (out.skillstruct?.on !== undefined) {
             out.skillstruct = {
                 ...out.skillstruct,

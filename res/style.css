@@ -7,7 +7,9 @@
 .st-6 { width: 100vw;height: 149vw;overflow: hidden; }
 .st-7 { width: 150vw;height: 214.2vw;transform:scale(0.66);-o-transform:scale(0.66);-webkit-transform:scale(0.66);-moz-transform:scale(0.55);-ms-transform:scale(0.66);transform-origin:0 0;-o-transform-origin:0 0;-webkit-transform-origin:0 0;-moz-transform-origin:0 0;-ms-transform-origin:0 0; }
 .chara-btn { background-color: #0000; }
-.chara-img { width: 85px; }
+.chara-img {
+    width: calc(100vw / 14 - 18px);
+}
 .account-summary { text-align:center;font-size:26px;margin:0; }
 .drawer-link { text-align:center;font-size:24px;margin:8px 0; }
 .gold-link { color:#ffda60; }

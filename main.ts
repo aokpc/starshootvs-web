@@ -289,5 +289,8 @@ if (!NO_BUNDLE) {
   await tsc();
 }
 
-const port = Number(Deno.env.get("ST_PORT") || (NO_BUNDLE ? 8000 : 4301));
+// Deno Deploy等では PORT 環境変数で待ち受けポートが渡される
+const port = Number(
+  Deno.env.get("ST_PORT") || Deno.env.get("PORT") || (NO_BUNDLE ? 8000 : 4301),
+);
 Deno.serve({ port, hostname: "0.0.0.0" }, handler);

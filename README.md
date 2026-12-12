@@ -45,3 +45,18 @@ deno task run   # http://localhost:4301/
 deno task test
 deno task check
 ```
+
+## Deno Deploy
+
+エントリポイントは `copy.ts`（バンドル生成なし、`res/game.js` は生成済みを使う）、
+runtime mode は dynamic。待ち受けポートは `PORT` 環境変数に従う。
+
+```sh
+deno deploy create --org <org> --app starshootvs --source local \
+  --runtime-mode dynamic --entrypoint copy.ts
+deno task deploy   # 以後の更新 (deno deploy --prod)
+```
+
+部屋の状態はプロセス内メモリにあるため、2人が別インスタンスに
+振り分けられるとペアリングできない。リージョンは単一に寄せるのが無難。
+公開URLに `?transport=ws` を付けるとws中継モードで対戦できる。

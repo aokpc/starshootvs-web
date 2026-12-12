@@ -49,6 +49,9 @@ export type TapEvent = {
   move: (id: number) => void;
 };
 
+// スワイプ方向を判定する最小移動量 (px)
+const SWIPE_THRESHOLD = 24;
+
 export class TapEventEmitter extends TypedEventEmitter<TapEvent> {
   touch?: [number, number, number];
   block: boolean = false;
@@ -77,13 +80,14 @@ export class TapEventEmitter extends TypedEventEmitter<TapEvent> {
       for (let index = 0; index < e.changedTouches.length; index++) {
         const { identifier, pageX, pageY } = e.changedTouches[index];
         if (identifier === this.touch[2]) {
-          if (
-            Math.abs(pageX - this.touch[0]) * 2 <
-              Math.abs(pageY - this.touch[1])
-          ) {
-            this.emit("move", pageY > this.touch[1] ? 2 : 3);
-          } else if ((pageX - this.touch[0])) {
-            this.emit("move", pageX > this.touch[0] ? 1 : 0);
+          const dx = pageX - this.touch[0];
+          const dy = pageY - this.touch[1];
+          // しきい値未満の揺れでは方向を決めない
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_THRESHOLD) break;
+          if (Math.abs(dx) * 2 < Math.abs(dy)) {
+            this.emit("move", dy > 0 ? 2 : 3);
+          } else if (dx) {
+            this.emit("move", dx > 0 ? 1 : 0);
           }
           this.touch = [pageX, pageY, identifier];
           break;

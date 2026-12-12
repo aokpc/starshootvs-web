@@ -10770,10 +10770,13 @@ class TapEventEmitter extends TypedEventEmitter {
             for(let index = 0; index < e.changedTouches.length; index++){
                 const { identifier, pageX, pageY } = e.changedTouches[index];
                 if (identifier === this.touch[2]) {
-                    if (Math.abs(pageX - this.touch[0]) * 2 < Math.abs(pageY - this.touch[1])) {
-                        this.emit("move", pageY > this.touch[1] ? 2 : 3);
-                    } else if (pageX - this.touch[0]) {
-                        this.emit("move", pageX > this.touch[0] ? 1 : 0);
+                    const dx = pageX - this.touch[0];
+                    const dy = pageY - this.touch[1];
+                    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) break;
+                    if (Math.abs(dx) * 2 < Math.abs(dy)) {
+                        this.emit("move", dy > 0 ? 2 : 3);
+                    } else if (dx) {
+                        this.emit("move", dx > 0 ? 1 : 0);
                     }
                     this.touch = [
                         pageX,

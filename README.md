@@ -60,3 +60,11 @@ deno task deploy   # 以後の更新 (deno deploy --prod)
 部屋の状態はプロセス内メモリにあるため、2人が別インスタンスに
 振り分けられるとペアリングできない。リージョンは単一に寄せるのが無難。
 公開URLに `?transport=ws` を付けるとws中継モードで対戦できる。
+
+## Render
+
+`render.yaml`（Blueprint）+ `Dockerfile` でデプロイできる。
+Renderダッシュボードで New > Blueprint からこのリポジトリを選ぶだけ。
+無料枠は15分無通信でスリープし、復帰に約1分。リージョンは
+singapore（日本から最も近い）。公開URLに `?transport=ws` を付けると
+ws中継モードで対戦できる。

@@ -9974,7 +9974,7 @@ class BotSocket extends EventTarget {
         return Math.max(60, Math.min(640, position));
     }
     boxAim(box) {
-        const travelTicks = Math.max(0, (box.y - this.screenY) / 6.8);
+        const travelTicks = Math.max(0, (box.y - this.screenY) / 6.8) + 20;
         const boxPredX = box.x + box.d * box_speeds[box.v - 1] * travelTicks;
         if (boxPredX < 40 || boxPredX > 660) return undefined;
         return {

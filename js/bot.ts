@@ -284,8 +284,8 @@ export class BotSocket extends EventTarget implements GameTransport {
   private boxAim(
     box: { x: number; y: number; d: number; v: number },
   ): { position: number; boxPredX: number } | undefined {
-    // 技1 (dFunc(0,17) = 6.8/tick) が箱の高さまで届くtick数
-    const travelTicks = Math.max(0, (box.y - this.screenY) / 6.8);
+    // 技1 (dFunc(0,17) = 6.8/tick) が箱の高さまで届くtick数 + 0.5秒先を狙う
+    const travelTicks = Math.max(0, (box.y - this.screenY) / 6.8) + 20;
     const boxPredX = box.x + box.d * box_speeds[box.v - 1] * travelTicks;
     if (boxPredX < 40 || boxPredX > 660) return undefined;
     return { position: 700 - boxPredX, boxPredX };

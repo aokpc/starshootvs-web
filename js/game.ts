@@ -10,7 +10,7 @@ import { GameSocket } from "./GameSocket.ts";
 import { Skill } from "./Shot.ts";
 import { Structure } from "./structure.ts";
 import { structs } from "./struct.ts";
-import { createP2PSocket, P2PSocket } from "./P2PSocket.ts";
+import { createGameSocket, type TransportMode } from "./P2PSocket.ts";
 import { tapEventEmitter } from "./tap.ts";
 import {
   app,
@@ -147,18 +147,18 @@ addEventListener("click", () => {
   ver = parseInt(await fetch("/ver").then((res) => res.text()));
   document.getElementById("ver")!.innerText = `ver.${new Date(ver).toLocaleTimeString()
     } (${ver})`;
-  document.getElementById("st")!.innerText = `${await fetch("/online").then((
+  document.getElementById("st")!.innerText = `${await fetch(`${transportConfig().apiBase}/online`).then((
     res,
-  ) => res.text())}オンライン ${await fetch("/rooms").then((res) => res.json())
+  ) => res.text())}オンライン ${await fetch(`${transportConfig().apiBase}/rooms`).then((res) => res.json())
     .then((e) => Object.keys(e).length)}にんがプレイちゅう`;
 })();
 
 (async () => {
   const st = document.getElementById("st");
   if (st) {
-    st.innerText = `${await fetch("/online").then((res) =>
+    st.innerText = `${await fetch(`${transportConfig().apiBase}/online`).then((res) =>
       res.text()
-    )}オンライン ${await fetch("/rooms").then((res) => res.json()).then((e) =>
+    )}オンライン ${await fetch(`${transportConfig().apiBase}/rooms`).then((res) => res.json()).then((e) =>
       Object.keys(e).length
     )}にんがプレイちゅう`;
   }
@@ -167,9 +167,9 @@ addEventListener("click", () => {
 every(5 * 1000, async () => {
   const st = document.getElementById("st");
   if (st) {
-    st.innerText = `${await fetch("/online").then((res) =>
+    st.innerText = `${await fetch(`${transportConfig().apiBase}/online`).then((res) =>
       res.text()
-    )}オンライン ${await fetch("/rooms").then((res) => res.json()).then((e) =>
+    )}オンライン ${await fetch(`${transportConfig().apiBase}/rooms`).then((res) => res.json()).then((e) =>
       Object.keys(e).length
     )}にんがプレイちゅう`;
   }
@@ -369,10 +369,39 @@ function restart() {
         <p id="ver">ver.${new Date(ver).toLocaleTimeString()} (${ver})</p>`;
   select();
 }
+// 輸送方式とwsサーバーの指定。優先順位: URLパラメータ > window設定 > 既定。
+//   ?transport=ws            対戦データをwsサーバー中継にする (既定 webrtc)
+//   ?ws=wss://example.com/ws 外部wsサーバーのエンドポイント (部屋コードは ?code で付く)
+//   ?api=https://example.com /rooms /online の取得先 (省略時はws指定から導出)
+//   window.ST_TRANSPORT / ST_WS_URL / ST_API_URL でも同じ指定ができる
+function transportConfig(): {
+  mode: TransportMode;
+  wsBase?: string;
+  apiBase: string;
+} {
+  const params = new URLSearchParams(location.search);
+  const mode = params.get("transport") ||
+    (globalThis as any).ST_TRANSPORT || "webrtc";
+  const wsBase = params.get("ws") || (globalThis as any).ST_WS_URL ||
+    undefined;
+  let apiBase = params.get("api") || (globalThis as any).ST_API_URL || "";
+  if (!apiBase && wsBase) {
+    // wss://example.com/ws -> https://example.com
+    apiBase = wsBase.replace(/^ws/, "http").replace(/\/ws$/, "");
+  }
+  return {
+    mode: mode === "ws" ? "ws" : "webrtc",
+    wsBase,
+    apiBase: apiBase.replace(/\/$/, ""),
+  };
+}
+
 export async function run() {
   await checkVer();
   let code = "s" + (document.getElementById("id") as HTMLInputElement).value;
-  const rooms = await fetch("/rooms").then((res) => res.json());
+  const rooms = await fetch(`${transportConfig().apiBase}/rooms`)
+    .then((res) => res.json())
+    .catch(() => ({}));
   if (rooms[code] === "start") {
     alert("重複したコードです!");
     return;
@@ -479,8 +508,10 @@ export class Game {
     this.gs = new GameSocket(
       this,
     );
-    createP2PSocket(
-      `${location.protocol.replace("http", "ws")}${location.host}/ws?${code}`,
+    const { mode, wsBase } = transportConfig();
+    createGameSocket(
+      `${wsBase || `${location.protocol.replace("http", "ws")}${location.host}/ws`}?${code}`,
+      mode,
     ).then(([ps, box]) => {
       this.codeHash = box;
       ps.addEventListener("close", () => {
@@ -489,7 +520,7 @@ export class Game {
           this.status("かいせんがせつだんされました");
         }
       });
-      this.gs.initWithP2P(ps, box);
+      this.gs.init(ps, box);
     }).catch((e) => {
       this.start = 2;
       this.delete_box = true;
@@ -1279,7 +1310,7 @@ export class Game {
   }
   stop(i = 0) {
     try {
-      this.gs._socket.peerConnection.close();
+      this.gs._socket.close();
     } catch { }
     this.start = 2;
     this.delete_box = true;

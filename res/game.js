@@ -9481,10 +9481,10 @@ class GameSocket {
     constructor(game){
         this.game = game;
     }
-    initWithP2P(socket, box) {
+    init(socket, box) {
         console.log("listening start");
         socket.addEventListener("message", (e)=>{
-            this.event(e.data.data);
+            this.event(e.data);
         });
         this.socket = socket;
         this.game.socket_side = socket.isOfferer ? 1 : 0;
@@ -10428,24 +10428,91 @@ function iceServers() {
         }
     ];
 }
-class P2PSocket extends EventTarget {
-    ws;
+class ClockSync {
+    sendRaw;
+    offset;
+    samples;
+    constructor(sendRaw){
+        this.sendRaw = sendRaw;
+        this.offset = 0;
+        this.samples = [];
+    }
+    start() {
+        let count = 0;
+        const ping = ()=>{
+            if (count >= 5) return;
+            count++;
+            try {
+                this.sendRaw({
+                    __clock: Date.now()
+                });
+            } catch (_e) {
+                return;
+            }
+            setTimeout(ping, 200);
+        };
+        ping();
+    }
+    handle(message) {
+        if (message.__clock !== undefined) {
+            this.sendRaw({
+                __clockReply: [
+                    message.__clock,
+                    Date.now()
+                ]
+            });
+            return true;
+        }
+        if (message.__clockReply !== undefined) {
+            const [t0, peerNow] = message.__clockReply;
+            const now = Date.now();
+            this.samples.push({
+                rtt: now - t0,
+                offset: peerNow - (t0 + now) / 2
+            });
+            const best = this.samples.reduce((a, b)=>a.rtt <= b.rtt ? a : b);
+            this.offset = best.offset;
+            return true;
+        }
+        return false;
+    }
+}
+class BaseTransport extends EventTarget {
     isOfferer;
+    clock;
+    closed = false;
+    constructor(isOfferer, sendRaw){
+        super();
+        this.isOfferer = isOfferer;
+        this.clock = new ClockSync(sendRaw);
+    }
+    toPeerTime(t) {
+        return t + this.clock.offset;
+    }
+    emitClose() {
+        if (this.closed) return;
+        this.closed = true;
+        this.dispatchEvent(new Event("close"));
+    }
+    emitMessage(data) {
+        this.dispatchEvent(new MessageEvent("message", {
+            data
+        }));
+    }
+}
+class P2PSocket extends BaseTransport {
+    ws;
     peerConnection;
     dataChannel;
-    seq = 0;
-    seq2 = -1;
-    pending = [];
-    notarrived = [];
-    clockOffset = 0;
-    clockSamples = [];
     remoteReady;
     resolveRemote;
-    closed = false;
     constructor(ws, isOfferer){
-        super();
+        super(isOfferer, (msg)=>{
+            if (this.dataChannel?.readyState === "open") {
+                this.dataChannel.send(JSON.stringify(msg));
+            }
+        });
         this.ws = ws;
-        this.isOfferer = isOfferer;
         this.peerConnection = new RTCPeerConnection({
             iceServers: iceServers()
         });
@@ -10455,11 +10522,9 @@ class P2PSocket extends EventTarget {
         this.setupWebSocket();
         this.setupPeerConnection();
     }
-    toPeerTime(t) {
-        return t + this.clockOffset;
-    }
     setupWebSocket() {
         this.ws.addEventListener("message", async (event)=>{
+            if (this.dataChannel?.readyState === "open") return;
             const message = JSON.parse(event.data);
             if (message.type === "peer-left") {
                 this.close();
@@ -10481,14 +10546,14 @@ class P2PSocket extends EventTarget {
             }
         });
         this.ws.addEventListener("close", ()=>{
-            if (!this.dataChannel || this.dataChannel.readyState !== "open") {
+            if (this.dataChannel?.readyState !== "open") {
                 this.close();
             }
         });
     }
     setupPeerConnection() {
         this.peerConnection.addEventListener("icecandidate", (event)=>{
-            if (event.candidate) {
+            if (event.candidate && this.ws.readyState === WebSocket.OPEN) {
                 this.ws.send(JSON.stringify({
                     candidate: event.candidate
                 }));
@@ -10520,162 +10585,125 @@ class P2PSocket extends EventTarget {
             this.ws.close();
         });
     }
-    startClockSync(channel) {
-        let count = 0;
-        const ping = ()=>{
-            if (channel.readyState !== "open" || count >= 5) return;
-            count++;
-            channel.send(JSON.stringify({
-                __clock: Date.now()
-            }));
-            setTimeout(ping, 200);
-        };
-        ping();
-    }
     setupDataChannel(channel) {
         channel.addEventListener("open", ()=>{
-            this.startClockSync(channel);
+            this.ws.close();
+            this.clock.start();
             this.dispatchEvent(new Event("connect"));
         });
         channel.addEventListener("message", (event)=>{
             const message = JSON.parse(event.data);
-            if (message.__clock !== undefined) {
-                channel.send(JSON.stringify({
-                    __clockReply: [
-                        message.__clock,
-                        Date.now()
-                    ]
-                }));
-                return;
-            }
-            if (message.__clockReply !== undefined) {
-                const [t0, peerNow] = message.__clockReply;
-                const now = Date.now();
-                const rtt = now - t0;
-                const offset = peerNow - (t0 + now) / 2;
-                this.clockSamples.push({
-                    rtt,
-                    offset
-                });
-                const best = this.clockSamples.reduce((a, b)=>a.rtt <= b.rtt ? a : b);
-                this.clockOffset = best.offset;
-                return;
-            }
-            console.log(Date.now(), "recv", message);
-            if (message.data !== undefined && message.seq !== undefined) {
-                if (message.seq === this.seq2 + 1) {
-                    this.seq2++;
-                    this.dispatchEvent(new MessageEvent("message", {
-                        data: message
-                    }));
-                    this.processPending();
-                } else if (message.seq > this.seq2 + 1) {
-                    this.pending.push(message);
-                }
-                channel.send(JSON.stringify({
-                    recv: message.seq
-                }));
-            } else if (message.recv !== undefined) {
-                console.log("Arrived message", message.recv);
-                const index = this.notarrived.indexOf(message.recv);
-                if (index !== -1) {
-                    this.notarrived.splice(index, 1);
-                }
-            }
+            if (this.clock.handle(message)) return;
+            this.emitMessage(message.data);
         });
         channel.addEventListener("close", ()=>{
             this.close();
         });
     }
-    processPending() {
-        if (this.pending.length === 0) return;
-        this.pending.sort((a, b)=>a.seq - b.seq);
-        while(this.pending.length > 0 && this.pending[0].seq === this.seq2 + 1){
-            const message = this.pending.shift();
-            this.seq2++;
-            this.dispatchEvent(new MessageEvent("message", message));
-        }
-    }
     close() {
         if (this.closed) return;
-        this.closed = true;
         try {
             this.peerConnection.close();
         } catch (_e) {}
-        this.dispatchEvent(new Event("close"));
+        try {
+            this.ws.close();
+        } catch (_e) {}
+        this.emitClose();
     }
     send(data) {
-        console.log("send", data);
         if (!this.dataChannel || this.dataChannel.readyState !== "open") {
             throw new Error("Data channel is not open");
         }
-        const message = {
-            data,
-            seq: this.seq++
-        };
-        console.log("Sending message", message.seq);
-        this.dataChannel.send(JSON.stringify(message));
-        this.notarrived.push(message.seq);
-        setTimeout(()=>{
-            if (this.notarrived.includes(message.seq)) {
-                if (!this.dataChannel || this.dataChannel.readyState !== "open") {
-                    return;
-                }
-                console.log("Resending message", message.seq);
-                this.dataChannel.send(JSON.stringify(message));
-            }
-        }, 100 * 2);
+        this.dataChannel.send(JSON.stringify({
+            data
+        }));
     }
 }
-function createP2PSocket(wsurl) {
+class RelaySocket extends BaseTransport {
+    ws;
+    constructor(ws, isOfferer){
+        super(isOfferer, (msg)=>{
+            if (this.ws.readyState === WebSocket.OPEN) {
+                this.ws.send(JSON.stringify(msg));
+            }
+        });
+        this.ws = ws;
+        this.ws.addEventListener("message", (event)=>{
+            const message = JSON.parse(event.data);
+            if (message.type === "peer-left") {
+                this.close();
+                return;
+            }
+            if (this.clock.handle(message)) return;
+            if (message.data !== undefined) this.emitMessage(message.data);
+        });
+        this.ws.addEventListener("close", ()=>{
+            this.close();
+        });
+        addEventListener("beforeunload", ()=>{
+            this.ws.close();
+        });
+        queueMicrotask(()=>{
+            this.clock.start();
+            this.dispatchEvent(new Event("connect"));
+        });
+    }
+    close() {
+        if (this.closed) return;
+        try {
+            this.ws.close();
+        } catch (_e) {}
+        this.emitClose();
+    }
+    send(data) {
+        if (this.ws.readyState !== WebSocket.OPEN) {
+            throw new Error("WebSocket is not open");
+        }
+        this.ws.send(JSON.stringify({
+            data
+        }));
+    }
+}
+function pair(wsurl) {
     const ws = new WebSocket(wsurl);
     return new Promise((resolve, reject)=>{
         let settled = false;
+        const fail = (message)=>{
+            if (!settled) {
+                settled = true;
+                reject(new Error(message));
+            }
+        };
         const onMessage = (event)=>{
             const message = JSON.parse(event.data);
-            if (message.type === "room-full") {
-                if (!settled) {
-                    settled = true;
-                    reject(new Error("room-full"));
-                }
-                return;
-            }
-            if (message.type === "peer-left") {
-                if (!settled) {
-                    settled = true;
-                    reject(new Error("peer-left"));
-                }
-                return;
-            }
+            if (message.type === "room-full") return fail("room-full");
+            if (message.type === "peer-left") return fail("peer-left");
             if (typeof message.side === "number" && typeof message.box === "number") {
+                settled = true;
                 ws.removeEventListener("message", onMessage);
-                const p2pSocket = new P2PSocket(ws, message.side === 0);
-                p2pSocket.addEventListener("connect", ()=>{
-                    console.log("P2P connection established");
-                    if (!settled) {
-                        settled = true;
-                        resolve([
-                            p2pSocket,
-                            message.box
-                        ]);
-                    }
-                });
-                p2pSocket.addEventListener("close", ()=>{
-                    if (!settled) {
-                        settled = true;
-                        reject(new Error("peer-left"));
-                    }
-                });
+                resolve([
+                    ws,
+                    message.side,
+                    message.box
+                ]);
             }
         };
         ws.addEventListener("message", onMessage);
-        ws.addEventListener("close", ()=>{
-            if (!settled) {
-                settled = true;
-                reject(new Error("peer-left"));
-            }
-        });
+        ws.addEventListener("close", ()=>fail("peer-left"));
+        ws.addEventListener("error", ()=>fail("peer-left"));
     });
+}
+async function createGameSocket(wsurl, mode = "webrtc") {
+    const [ws, side, box] = await pair(wsurl);
+    const transport = mode === "ws" ? new RelaySocket(ws, side === 0) : new P2PSocket(ws, side === 0);
+    await new Promise((resolve, reject)=>{
+        transport.addEventListener("connect", ()=>resolve());
+        transport.addEventListener("close", ()=>reject(new Error("peer-left")));
+    });
+    return [
+        transport,
+        box
+    ];
 }
 class TypedEventEmitter {
     listeners = new Map();
@@ -11275,18 +11303,18 @@ addEventListener("click", ()=>{
     UI = await fetch("/ui.html").then((res)=>res.text());
     ver = parseInt(await fetch("/ver").then((res)=>res.text()));
     document.getElementById("ver").innerText = `ver.${new Date(ver).toLocaleTimeString()} (${ver})`;
-    document.getElementById("st").innerText = `${await fetch("/online").then((res)=>res.text())}オンライン ${await fetch("/rooms").then((res)=>res.json()).then((e)=>Object.keys(e).length)}にんがプレイちゅう`;
+    document.getElementById("st").innerText = `${await fetch(`${transportConfig().apiBase}/online`).then((res)=>res.text())}オンライン ${await fetch(`${transportConfig().apiBase}/rooms`).then((res)=>res.json()).then((e)=>Object.keys(e).length)}にんがプレイちゅう`;
 })();
 async ()=>{
     const st = document.getElementById("st");
     if (st) {
-        st.innerText = `${await fetch("/online").then((res)=>res.text())}オンライン ${await fetch("/rooms").then((res)=>res.json()).then((e)=>Object.keys(e).length)}にんがプレイちゅう`;
+        st.innerText = `${await fetch(`${transportConfig().apiBase}/online`).then((res)=>res.text())}オンライン ${await fetch(`${transportConfig().apiBase}/rooms`).then((res)=>res.json()).then((e)=>Object.keys(e).length)}にんがプレイちゅう`;
     }
 };
 every(5 * 1000, async ()=>{
     const st = document.getElementById("st");
     if (st) {
-        st.innerText = `${await fetch("/online").then((res)=>res.text())}オンライン ${await fetch("/rooms").then((res)=>res.json()).then((e)=>Object.keys(e).length)}にんがプレイちゅう`;
+        st.innerText = `${await fetch(`${transportConfig().apiBase}/online`).then((res)=>res.text())}オンライン ${await fetch(`${transportConfig().apiBase}/rooms`).then((res)=>res.json()).then((e)=>Object.keys(e).length)}にんがプレイちゅう`;
     }
 });
 async function checkVer() {
@@ -11428,10 +11456,24 @@ function restart() {
         <p id="ver">ver.${new Date(ver).toLocaleTimeString()} (${ver})</p>`;
     select();
 }
+function transportConfig() {
+    const params = new URLSearchParams(location.search);
+    const mode = params.get("transport") || globalThis.ST_TRANSPORT || "webrtc";
+    const wsBase = params.get("ws") || globalThis.ST_WS_URL || undefined;
+    let apiBase = params.get("api") || globalThis.ST_API_URL || "";
+    if (!apiBase && wsBase) {
+        apiBase = wsBase.replace(/^ws/, "http").replace(/\/ws$/, "");
+    }
+    return {
+        mode: mode === "ws" ? "ws" : "webrtc",
+        wsBase,
+        apiBase: apiBase.replace(/\/$/, "")
+    };
+}
 async function run() {
     await checkVer();
     let code = "s" + document.getElementById("id").value;
-    const rooms = await fetch("/rooms").then((res)=>res.json());
+    const rooms = await fetch(`${transportConfig().apiBase}/rooms`).then((res)=>res.json()).catch(()=>({}));
     if (rooms[code] === "start") {
         alert("重複したコードです!");
         return;
@@ -11543,7 +11585,8 @@ class Game {
         this.start = 0;
         this.socket_side = 0;
         this.gs = new GameSocket(this);
-        createP2PSocket(`${location.protocol.replace("http", "ws")}${location.host}/ws?${code}`).then(([ps, box])=>{
+        const { mode, wsBase } = transportConfig();
+        createGameSocket(`${wsBase || `${location.protocol.replace("http", "ws")}${location.host}/ws`}?${code}`, mode).then(([ps, box])=>{
             this.codeHash = box;
             ps.addEventListener("close", ()=>{
                 if (this.start != 2) {
@@ -11551,7 +11594,7 @@ class Game {
                     this.status("かいせんがせつだんされました");
                 }
             });
-            this.gs.initWithP2P(ps, box);
+            this.gs.init(ps, box);
         }).catch((e)=>{
             this.start = 2;
             this.delete_box = true;
@@ -12224,7 +12267,7 @@ class Game {
     }
     stop(i = 0) {
         try {
-            this.gs._socket.peerConnection.close();
+            this.gs._socket.close();
         } catch  {}
         this.start = 2;
         this.delete_box = true;

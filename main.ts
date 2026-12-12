@@ -104,7 +104,9 @@ export async function handler(
       }
       return tsc();
     case "ver":
-      return new Response(ver + "");
+      return new Response(ver + "", {
+        headers: { "access-control-allow-origin": "*" },
+      });
     // deno-lint-ignore no-case-declarations
     case "rooms":
       const a: Record<string, string> = {};
@@ -112,7 +114,12 @@ export async function handler(
         const e = WS_pair[k];
         a[k] = e.status;
       }
-      return respond(request, JSON.stringify(a), "application/json");
+      return new Response(JSON.stringify(a), {
+        headers: {
+          "content-type": "application/json",
+          "access-control-allow-origin": "*",
+        },
+      });
     case "online":
       onlines[conn.remoteAddr.hostname] = Date.now();
       for (const k in onlines) {
@@ -120,7 +127,9 @@ export async function handler(
           delete onlines[k];
         }
       }
-      return new Response(Object.keys(onlines).length + "");
+      return new Response(Object.keys(onlines).length + "", {
+        headers: { "access-control-allow-origin": "*" },
+      });
     default:
       break;
   }

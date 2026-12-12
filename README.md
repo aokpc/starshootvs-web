@@ -30,6 +30,12 @@ deno task run   # http://localhost:4301/
 - `/premium` は課金フラグ付き画面。URLを知れば入れるのは仕様。
 - NAT越えは公開STUNを使う。TURNサーバーがある場合は
   `window.ST_ICE_SERVERS` に `RTCIceServer[]` を設定すると上書きできる。
+- 対戦データの輸送方式は選べる。既定はWebRTC（DataChannel開通後に
+  シグナリング用wsは閉じる）。`?transport=ws` でwsサーバー中継になる。
+  wsサーバーは `?ws=wss://example.com/ws` で外部アドレスを指定できる。
+  `/rooms` `/online` の取得先は `?api=https://example.com` で指定でき、
+  省略時はws指定から導出される
+  （`window.ST_TRANSPORT` / `ST_WS_URL` / `ST_API_URL` でも可）。
 - `/dev` `/devtool` `/tsc` は接続元がローカルのときだけ有効。
 - 部屋は2人まで。片方が切断すると部屋は削除され、相手に通知される。
 

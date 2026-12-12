@@ -8,17 +8,17 @@ import type {
   St,
   Star,
 } from "./types.ts";
-import { P2PSocket } from "./P2PSocket.ts";
+import type { GameTransport } from "./P2PSocket.ts";
 
 export class GameSocket {
-  public socket?: P2PSocket;
+  public socket?: GameTransport;
   constructor(public game: Game) {
   }
 
-  initWithP2P(socket: P2PSocket, box: number) {
+  init(socket: GameTransport, box: number) {
     console.log("listening start");
     socket.addEventListener("message", (e) => {
-      this.event(e.data.data);
+      this.event(e.data);
     });
     this.socket = socket;
     this.game.socket_side = socket.isOfferer ? 1 : 0;

@@ -583,13 +583,13 @@ function longaim(s = 30, size = 3): MoveFunc { //未
 }
 function shortaim(s = 30, size = 3): MoveFunc {
   return function (t) {
+    // bx=350, by=500 (前進下限) で0/0=NaNにならないよう分母を守る
+    const d = Math.sqrt(
+      ((this.bx - 350) * 2) ** 2 + ((this.by - 500) * 2) ** 2,
+    ) || 1;
     return [
-      t *
-      (((this.bx - 350) * 2 / s) * ((950 - 500) * 2) /
-        (Math.sqrt(((this.bx - 350) * 2) ** 2 + ((this.by - 500) * 2) ** 2))),
-      t *
-      (((this.by - 500) * 2 / s) * ((950 - 500) * 2) /
-        (Math.sqrt(((this.bx - 350) * 2) ** 2 + ((this.by - 500) * 2) ** 2))),
+      t * (((this.bx - 350) * 2 / s) * ((950 - 500) * 2) / d),
+      t * (((this.by - 500) * 2 / s) * ((950 - 500) * 2) / d),
       size,
     ];
   };
@@ -654,8 +654,8 @@ function corneraim2(s = 30, size = 3): MoveFunc {
 }
 
 function mirror(dx = 0, dy = 10, size = 3): MoveFunc {
-  return function (t) {
-    if ((t * dy / 10 * 4) >= (this.parent.game.me.st.y - 500)) {
+  return function (t, extra) {
+    if ((t * dy / 10 * 4) >= ((extra?.y ?? this.parent.game.me.st.y) - 500)) {
       return [
         2 * this.bx - 700 - (t * dx / 10 * 4),
         t * dy / 10 * 4,
@@ -666,8 +666,8 @@ function mirror(dx = 0, dy = 10, size = 3): MoveFunc {
   };
 }
 function center(dx = 0, dy = 10, size = 3): MoveFunc {
-  return function (t) {
-    if ((t * dy / 10 * 4) >= (this.parent.game.me.st.y - 500)) {
+  return function (t, extra) {
+    if ((t * dy / 10 * 4) >= ((extra?.y ?? this.parent.game.me.st.y) - 500)) {
       return [
         this.bx - 350 - (t * dx / 10 * 4),
         t * dy / 10 * 4,
@@ -678,12 +678,12 @@ function center(dx = 0, dy = 10, size = 3): MoveFunc {
   };
 }
 function mirrorfusen(dx = 0, dy = 8.55, bsize = 1.5, tosize = 13): MoveFunc {
-  return function (t) {
+  return function (t, extra) {
     if (!this.data) {
       this.data = 0;
     }
     if (
-      (t * dy / 10 * 4) >= (this.parent.game.me.st.y - 500) &&
+      (t * dy / 10 * 4) >= ((extra?.y ?? this.parent.game.me.st.y) - 500) &&
       ((bsize + ((tosize - bsize) * (t - this.data) / 20)) < tosize)
     ) {
       return [
@@ -703,8 +703,8 @@ function mirrorfusen(dx = 0, dy = 8.55, bsize = 1.5, tosize = 13): MoveFunc {
   };
 }
 function sprit(dx = 0, dy = 10, size = 3, r = 1): MoveFunc {
-  return function (t) {
-    if ((t * dy / 10 * 4) >= (this.parent.game.me.st.y - 500)) {
+  return function (t, extra) {
+    if ((t * dy / 10 * 4) >= ((extra?.y ?? this.parent.game.me.st.y) - 500)) {
       return [
         130 * r,
         t * dy / 10 * 4,
@@ -715,11 +715,12 @@ function sprit(dx = 0, dy = 10, size = 3, r = 1): MoveFunc {
   };
 }
 function spider1(dx = 0, dy = 10, size = 3, rl = 1, s = 100): MoveFunc {
-  return function (t) {
-    if ((t * dy / 10 * 4) >= (this.parent.game.me.st.y - 550)) {
+  return function (t, extra) {
+    if (t > 600) return [10000, 0, 0]; // ネットの寿命
+    if ((t * dy / 10 * 4) >= ((extra?.y ?? this.parent.game.me.st.y) - 550)) {
       return [
         0,
-        this.parent.game.me.st.y - 550,
+        (extra?.y ?? this.parent.game.me.st.y) - 550,
         size,
       ];
     }
@@ -727,11 +728,12 @@ function spider1(dx = 0, dy = 10, size = 3, rl = 1, s = 100): MoveFunc {
   };
 }
 function spider2(dx = 0, dy = 10, size = 3, rl = 1, s = 100): MoveFunc {
-  return function (t) {
-    if ((t * dy / 10 * 4) >= (this.parent.game.me.st.y - 550)) {
+  return function (t, extra) {
+    if (t > 600) return [10000, 0, 0]; // ネットの寿命
+    if ((t * dy / 10 * 4) >= ((extra?.y ?? this.parent.game.me.st.y) - 550)) {
       return [
         0,
-        this.parent.game.me.st.y - 550 + 30,
+        (extra?.y ?? this.parent.game.me.st.y) - 550 + 30,
         size,
       ];
     }
@@ -739,11 +741,12 @@ function spider2(dx = 0, dy = 10, size = 3, rl = 1, s = 100): MoveFunc {
   };
 }
 function spider3(dx = 0, dy = 10, size = 3, rl = 1, s = 100): MoveFunc {
-  return function (t) {
-    if ((t * dy / 10 * 4) > (this.parent.game.me.st.y - 550)) {
+  return function (t, extra) {
+    if (t > 600) return [10000, 0, 0]; // ネットの寿命
+    if ((t * dy / 10 * 4) > ((extra?.y ?? this.parent.game.me.st.y) - 550)) {
       return [
         0,
-        this.parent.game.me.st.y - 550 - 30,
+        (extra?.y ?? this.parent.game.me.st.y) - 550 - 30,
         size,
       ];
     }
@@ -751,11 +754,12 @@ function spider3(dx = 0, dy = 10, size = 3, rl = 1, s = 100): MoveFunc {
   };
 }
 function spider4(dx = 0, dy = 10, size = 3, rl = 1, s = 100): MoveFunc {
-  return function (t) {
-    if ((t * dy / 10 * 4) > (this.parent.game.me.st.y - 550)) {
+  return function (t, extra) {
+    if (t > 600) return [10000, 0, 0]; // ネットの寿命
+    if ((t * dy / 10 * 4) > ((extra?.y ?? this.parent.game.me.st.y) - 550)) {
       return [
         15 * Math.sqrt(3),
-        this.parent.game.me.st.y - 550 + 15,
+        (extra?.y ?? this.parent.game.me.st.y) - 550 + 15,
         size,
       ];
     }
@@ -763,11 +767,12 @@ function spider4(dx = 0, dy = 10, size = 3, rl = 1, s = 100): MoveFunc {
   };
 }
 function spider5(dx = 0, dy = 10, size = 3, rl = 1, s = 100): MoveFunc {
-  return function (t) {
-    if ((t * dy / 10 * 4) > (this.parent.game.me.st.y - 550)) {
+  return function (t, extra) {
+    if (t > 600) return [10000, 0, 0]; // ネットの寿命
+    if ((t * dy / 10 * 4) > ((extra?.y ?? this.parent.game.me.st.y) - 550)) {
       return [
         15 * Math.sqrt(3),
-        this.parent.game.me.st.y - 550 - 15,
+        (extra?.y ?? this.parent.game.me.st.y) - 550 - 15,
         size,
       ];
     }
@@ -775,11 +780,12 @@ function spider5(dx = 0, dy = 10, size = 3, rl = 1, s = 100): MoveFunc {
   };
 }
 function spider6(dx = 0, dy = 10, size = 3, rl = 1, s = 100): MoveFunc {
-  return function (t) {
-    if ((t * dy / 10 * 4) > (this.parent.game.me.st.y - 550)) {
+  return function (t, extra) {
+    if (t > 600) return [10000, 0, 0]; // ネットの寿命
+    if ((t * dy / 10 * 4) > ((extra?.y ?? this.parent.game.me.st.y) - 550)) {
       return [
         -15 * Math.sqrt(3),
-        this.parent.game.me.st.y - 550 + 15,
+        (extra?.y ?? this.parent.game.me.st.y) - 550 + 15,
         size,
       ];
     }
@@ -787,11 +793,12 @@ function spider6(dx = 0, dy = 10, size = 3, rl = 1, s = 100): MoveFunc {
   };
 }
 function spider7(dx = 0, dy = 10, size = 3, rl = 1, s = 100): MoveFunc {
-  return function (t) {
-    if ((t * dy / 10 * 4) > (this.parent.game.me.st.y - 550)) {
+  return function (t, extra) {
+    if (t > 600) return [10000, 0, 0]; // ネットの寿命
+    if ((t * dy / 10 * 4) > ((extra?.y ?? this.parent.game.me.st.y) - 550)) {
       return [
         -15 * Math.sqrt(3),
-        this.parent.game.me.st.y - 550 - 15,
+        (extra?.y ?? this.parent.game.me.st.y) - 550 - 15,
         size,
       ];
     }
@@ -799,12 +806,12 @@ function spider7(dx = 0, dy = 10, size = 3, rl = 1, s = 100): MoveFunc {
   };
 }
 function fusen(dx = 0, s = 10, bsize = 1, tosize = 3): MoveFunc {
-  return function (t) {
+  return function (t, extra) {
     if (!this.data) {
       this.data = 0;
     }
     if (
-      (t * s / 10 * 4) > (this.parent.game.me.st.y - 520) &&
+      (t * s / 10 * 4) > ((extra?.y ?? this.parent.game.me.st.y) - 520) &&
       ((bsize + ((tosize - bsize) * (t - this.data) / 43)) < tosize)
     ) {
       return [
@@ -951,22 +958,22 @@ function ago(h = 1, w = 1.1, s = 13, size = 3, [x, y] = [0, 0]): MoveFunc {
 }
 function damashi(s = 19, l = 0, size = 3, w = 1): MoveFunc {
   if (l) {
-    return function (t) {
+    return function (t, extra) {
       if (!this.data) {
         this.data = 0;
       }
-      if ((t * s / 10 * 4) > ((this.parent.game.me.st.y - 500) * 2 * 0.5)) {
+      if ((t * s / 10 * 4) > (((extra?.y ?? this.parent.game.me.st.y) - 500) * 2 * 0.5)) {
         return [w * (t - this.data), t * s / 10 * 4, size];
       }
       this.data = t;
       return [0, t * s / 10 * 4, size];
     };
   } else {
-    return function (t) {
+    return function (t, extra) {
       if (!this.data) {
         this.data = 0;
       }
-      if ((t * s / 10 * 4) > ((this.parent.game.me.st.y - 500) * 2 * 0.5)) {
+      if ((t * s / 10 * 4) > (((extra?.y ?? this.parent.game.me.st.y) - 500) * 2 * 0.5)) {
         return [-w * (t - this.data), t * s / 10 * 4, size];
       }
       this.data = t;
@@ -1002,6 +1009,7 @@ function yura2(
 }
 function charge(s = 0.5, size = 3): MoveFunc {
   return (t) => {
+    if (t > 240) return [10000, 0, 0]; // 漸近して削除条件に届かないため寿命を付ける
     return [
       0,
       1600 - s * 16000 / (t / 30 + 10 * s),
@@ -1070,7 +1078,7 @@ function X(param: {
     if (extra && extra?.cost) {
       return (param as any)[extra.cost].call(this, t, extra);
     } else {
-      return [0, 0, 10000];
+      return [10000, 0, 0]; // cost欠落時は画面外(del相当)
     }
   };
 }
@@ -2341,46 +2349,39 @@ export const skill_list: SkillDef[] = [
     id: 58,
     p: 2,
     cost: 4,
-    name: "きえる(連続使用はお控えください)",
+    name: "きえる",
     shots: [
       {
         func: effect((s) => {
-          if (s.isme) {
-            let t = 0;
-            const interval = 50;
-            const id = every(interval, () => {
-              t++;
-              if (t * interval < 1500) {
-                s.star.star!.alpha = ((3000 / interval) - t) /
-                  (3000 / interval);
-              } else if (t * interval < 8500) {
-                s.star.star!.alpha = 0.5;
-              } else if (t * interval > 8500 && t * interval < 8800) {
-                s.star.star!.alpha =
-                  ((t - 8500 / interval) / (600 / interval)) + 0.5;
-              } else if (t * interval === 8800) {
-                s.star.star!.alpha = 1;
-                id();
-              }
-            });
-          } else {
-            let t = 0;
-            const interval = 50;
-            const id = every(interval, () => {
-              t++;
-              if (t * interval < 1500) {
-                s.star.star!.alpha = ((1500 / interval) - t) /
-                  (1500 / interval);
-              } else if (t * interval < 8500) {
-                s.star.star!.alpha = 0;
-              } else if (t * interval > 8500 && t * interval < 8800) {
-                s.star.star!.alpha = (t - 8500 / interval) / (300 / interval);
-              } else if (t * interval === 8800) {
-                s.star.star!.alpha = 1;
-                id();
-              }
-            });
-          }
+          // 世代トークン: 連続使用時は最新タスクだけがalphaを触る
+          const star = s.star as any;
+          const gen = (star._kieruGen = (star._kieruGen ?? 0) + 1);
+          const min = s.isme ? 0.5 : 0;
+          let t = 0;
+          const interval = 50;
+          const id = every(interval, () => {
+            if (star._kieruGen !== gen) {
+              id();
+              return;
+            }
+            if (s.parent.game.delete_box) {
+              s.star.star!.alpha = 1;
+              id();
+              return;
+            }
+            t++;
+            const ms = t * interval;
+            if (ms < 1500) {
+              s.star.star!.alpha = 1 - (1 - min) * (ms / 1500);
+            } else if (ms < 8500) {
+              s.star.star!.alpha = min;
+            } else if (ms < 8800) {
+              s.star.star!.alpha = min + (1 - min) * ((ms - 8500) / 300);
+            } else {
+              s.star.star!.alpha = 1;
+              id();
+            }
+          });
         }),
         delay: 0,
       },
@@ -2946,24 +2947,16 @@ export const skill_list: SkillDef[] = [
     name: "ウインク",
     shots: [ //謎
       {
-        func: syuki({
-          1: effect((s) => {
-            if (s.isme) {
-              s.enemy.star!.alpha = 0.5;
-            } else {
-              s.enemy.mesmerized = true;
-              s.enemy.star!.alpha = 0.5;
-            }
-          }),
-          0: effect((s) => {
-            if (s.isme) {
-              s.enemy.star!.alpha = 1;
-            } else {
-              s.enemy.mesmerized = false;
-              s.enemy.star!.alpha = 1;
-            }
-          }),
-        }, 2),
+        // 使用回数の偶奇でなく現在の状態でトグルする
+        // (へんしん等で解除された後に偶奇がずれても正しく効く)
+        func: effect((s) => {
+          if (s.isme) {
+            s.enemy.star!.alpha = s.enemy.star!.alpha === 0.5 ? 1 : 0.5;
+          } else {
+            s.enemy.mesmerized = !s.enemy.mesmerized;
+            s.enemy.star!.alpha = s.enemy.mesmerized ? 0.5 : 1;
+          }
+        }),
       },
     ],
   },
@@ -3012,6 +3005,9 @@ export const skill_list: SkillDef[] = [
     shots: [ //未(2,3)
       {
         func: effect((s) => {
+          // ウインクの反転・半透明が解除不能にならないよう戻す (両画面)
+          s.star.mesmerized = false;
+          if (s.star.star) s.star.star.alpha = 1;
           if (s.isme) {
             s.parent.game.me.skill_select = [218, 219, 220];
             load_skill(s.parent.game.me);
@@ -8922,7 +8918,7 @@ function kakashistar(kakashi = false, s = 20) {
         obake: true,
       });
       a.push({
-        func: syuki({ 1: dFunc(0, s, 5, 0, [0, -10]), 2: del, 3: del }, 3),
+        func: syuki({ 1: dFunc(0, s, 5, 0, [0, -10]), 2: del, 0: del }, 3),
       });
       a.push({
         func: syuki({ 2: dFunc(0, s, 5, 0, [0, -10]), 0: del, 1: del }, 3),

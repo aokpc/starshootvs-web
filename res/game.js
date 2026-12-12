@@ -66,7 +66,11 @@ function ensureTimer() {
             if (now >= task.next) {
                 task.next += task.ms;
                 if (task.next <= now) task.next = now + task.ms;
-                task.fn();
+                try {
+                    task.fn();
+                } catch (e) {
+                    console.error("tick task error", e);
+                }
             }
         }
         if (tasks.size === 0 && timer !== undefined) {
@@ -605,9 +609,10 @@ function longaim(s = 30, size = 3) {
 }
 function shortaim(s = 30, size = 3) {
     return function(t) {
+        const d = Math.sqrt(((this.bx - 350) * 2) ** 2 + ((this.by - 500) * 2) ** 2) || 1;
         return [
-            t * ((this.bx - 350) * 2 / s * ((950 - 500) * 2) / Math.sqrt(((this.bx - 350) * 2) ** 2 + ((this.by - 500) * 2) ** 2)),
-            t * ((this.by - 500) * 2 / s * ((950 - 500) * 2) / Math.sqrt(((this.bx - 350) * 2) ** 2 + ((this.by - 500) * 2) ** 2)),
+            t * ((this.bx - 350) * 2 / s * ((950 - 500) * 2) / d),
+            t * ((this.by - 500) * 2 / s * ((950 - 500) * 2) / d),
             size
         ];
     };
@@ -643,8 +648,8 @@ function corneraim2(s = 30, size = 3) {
     };
 }
 function mirror(dx = 0, dy = 10, size = 3) {
-    return function(t) {
-        if (t * dy / 10 * 4 >= this.parent.game.me.st.y - 500) {
+    return function(t, extra) {
+        if (t * dy / 10 * 4 >= (extra?.y ?? this.parent.game.me.st.y) - 500) {
             return [
                 2 * this.bx - 700 - t * dx / 10 * 4,
                 t * dy / 10 * 4,
@@ -659,8 +664,8 @@ function mirror(dx = 0, dy = 10, size = 3) {
     };
 }
 function center(dx = 0, dy = 10, size = 3) {
-    return function(t) {
-        if (t * dy / 10 * 4 >= this.parent.game.me.st.y - 500) {
+    return function(t, extra) {
+        if (t * dy / 10 * 4 >= (extra?.y ?? this.parent.game.me.st.y) - 500) {
             return [
                 this.bx - 350 - t * dx / 10 * 4,
                 t * dy / 10 * 4,
@@ -675,11 +680,11 @@ function center(dx = 0, dy = 10, size = 3) {
     };
 }
 function mirrorfusen(dx = 0, dy = 8.55, bsize = 1.5, tosize = 13) {
-    return function(t) {
+    return function(t, extra) {
         if (!this.data) {
             this.data = 0;
         }
-        if (t * dy / 10 * 4 >= this.parent.game.me.st.y - 500 && bsize + (tosize - bsize) * (t - this.data) / 20 < tosize) {
+        if (t * dy / 10 * 4 >= (extra?.y ?? this.parent.game.me.st.y) - 500 && bsize + (tosize - bsize) * (t - this.data) / 20 < tosize) {
             return [
                 -((350 - this.bx) * 2) - t * dx / 10 * 4,
                 t * dy / 10 * 4,
@@ -701,8 +706,8 @@ function mirrorfusen(dx = 0, dy = 8.55, bsize = 1.5, tosize = 13) {
     };
 }
 function sprit(dx = 0, dy = 10, size = 3, r = 1) {
-    return function(t) {
-        if (t * dy / 10 * 4 >= this.parent.game.me.st.y - 500) {
+    return function(t, extra) {
+        if (t * dy / 10 * 4 >= (extra?.y ?? this.parent.game.me.st.y) - 500) {
             return [
                 130 * r,
                 t * dy / 10 * 4,
@@ -717,11 +722,16 @@ function sprit(dx = 0, dy = 10, size = 3, r = 1) {
     };
 }
 function spider1(dx = 0, dy = 10, size = 3, rl = 1, s = 100) {
-    return function(t) {
-        if (t * dy / 10 * 4 >= this.parent.game.me.st.y - 550) {
+    return function(t, extra) {
+        if (t > 600) return [
+            10000,
+            0,
+            0
+        ];
+        if (t * dy / 10 * 4 >= (extra?.y ?? this.parent.game.me.st.y) - 550) {
             return [
                 0,
-                this.parent.game.me.st.y - 550,
+                (extra?.y ?? this.parent.game.me.st.y) - 550,
                 size
             ];
         }
@@ -733,11 +743,16 @@ function spider1(dx = 0, dy = 10, size = 3, rl = 1, s = 100) {
     };
 }
 function spider2(dx = 0, dy = 10, size = 3, rl = 1, s = 100) {
-    return function(t) {
-        if (t * dy / 10 * 4 >= this.parent.game.me.st.y - 550) {
+    return function(t, extra) {
+        if (t > 600) return [
+            10000,
+            0,
+            0
+        ];
+        if (t * dy / 10 * 4 >= (extra?.y ?? this.parent.game.me.st.y) - 550) {
             return [
                 0,
-                this.parent.game.me.st.y - 550 + 30,
+                (extra?.y ?? this.parent.game.me.st.y) - 550 + 30,
                 size
             ];
         }
@@ -749,11 +764,16 @@ function spider2(dx = 0, dy = 10, size = 3, rl = 1, s = 100) {
     };
 }
 function spider3(dx = 0, dy = 10, size = 3, rl = 1, s = 100) {
-    return function(t) {
-        if (t * dy / 10 * 4 > this.parent.game.me.st.y - 550) {
+    return function(t, extra) {
+        if (t > 600) return [
+            10000,
+            0,
+            0
+        ];
+        if (t * dy / 10 * 4 > (extra?.y ?? this.parent.game.me.st.y) - 550) {
             return [
                 0,
-                this.parent.game.me.st.y - 550 - 30,
+                (extra?.y ?? this.parent.game.me.st.y) - 550 - 30,
                 size
             ];
         }
@@ -765,11 +785,16 @@ function spider3(dx = 0, dy = 10, size = 3, rl = 1, s = 100) {
     };
 }
 function spider4(dx = 0, dy = 10, size = 3, rl = 1, s = 100) {
-    return function(t) {
-        if (t * dy / 10 * 4 > this.parent.game.me.st.y - 550) {
+    return function(t, extra) {
+        if (t > 600) return [
+            10000,
+            0,
+            0
+        ];
+        if (t * dy / 10 * 4 > (extra?.y ?? this.parent.game.me.st.y) - 550) {
             return [
                 15 * Math.sqrt(3),
-                this.parent.game.me.st.y - 550 + 15,
+                (extra?.y ?? this.parent.game.me.st.y) - 550 + 15,
                 size
             ];
         }
@@ -781,11 +806,16 @@ function spider4(dx = 0, dy = 10, size = 3, rl = 1, s = 100) {
     };
 }
 function spider5(dx = 0, dy = 10, size = 3, rl = 1, s = 100) {
-    return function(t) {
-        if (t * dy / 10 * 4 > this.parent.game.me.st.y - 550) {
+    return function(t, extra) {
+        if (t > 600) return [
+            10000,
+            0,
+            0
+        ];
+        if (t * dy / 10 * 4 > (extra?.y ?? this.parent.game.me.st.y) - 550) {
             return [
                 15 * Math.sqrt(3),
-                this.parent.game.me.st.y - 550 - 15,
+                (extra?.y ?? this.parent.game.me.st.y) - 550 - 15,
                 size
             ];
         }
@@ -797,11 +827,16 @@ function spider5(dx = 0, dy = 10, size = 3, rl = 1, s = 100) {
     };
 }
 function spider6(dx = 0, dy = 10, size = 3, rl = 1, s = 100) {
-    return function(t) {
-        if (t * dy / 10 * 4 > this.parent.game.me.st.y - 550) {
+    return function(t, extra) {
+        if (t > 600) return [
+            10000,
+            0,
+            0
+        ];
+        if (t * dy / 10 * 4 > (extra?.y ?? this.parent.game.me.st.y) - 550) {
             return [
                 -15 * Math.sqrt(3),
-                this.parent.game.me.st.y - 550 + 15,
+                (extra?.y ?? this.parent.game.me.st.y) - 550 + 15,
                 size
             ];
         }
@@ -813,11 +848,16 @@ function spider6(dx = 0, dy = 10, size = 3, rl = 1, s = 100) {
     };
 }
 function spider7(dx = 0, dy = 10, size = 3, rl = 1, s = 100) {
-    return function(t) {
-        if (t * dy / 10 * 4 > this.parent.game.me.st.y - 550) {
+    return function(t, extra) {
+        if (t > 600) return [
+            10000,
+            0,
+            0
+        ];
+        if (t * dy / 10 * 4 > (extra?.y ?? this.parent.game.me.st.y) - 550) {
             return [
                 -15 * Math.sqrt(3),
-                this.parent.game.me.st.y - 550 - 15,
+                (extra?.y ?? this.parent.game.me.st.y) - 550 - 15,
                 size
             ];
         }
@@ -829,11 +869,11 @@ function spider7(dx = 0, dy = 10, size = 3, rl = 1, s = 100) {
     };
 }
 function fusen(dx = 0, s = 10, bsize = 1, tosize = 3) {
-    return function(t) {
+    return function(t, extra) {
         if (!this.data) {
             this.data = 0;
         }
-        if (t * s / 10 * 4 > this.parent.game.me.st.y - 520 && bsize + (tosize - bsize) * (t - this.data) / 43 < tosize) {
+        if (t * s / 10 * 4 > (extra?.y ?? this.parent.game.me.st.y) - 520 && bsize + (tosize - bsize) * (t - this.data) / 43 < tosize) {
             return [
                 t * dx / 10 * 4,
                 t * s / 10 * 4,
@@ -933,11 +973,11 @@ function ago(h = 1, w = 1.1, s = 13, size = 3, [x, y] = [
 }
 function damashi(s = 19, l = 0, size = 3, w = 1) {
     if (l) {
-        return function(t) {
+        return function(t, extra) {
             if (!this.data) {
                 this.data = 0;
             }
-            if (t * s / 10 * 4 > (this.parent.game.me.st.y - 500) * 2 * 0.5) {
+            if (t * s / 10 * 4 > ((extra?.y ?? this.parent.game.me.st.y) - 500) * 2 * 0.5) {
                 return [
                     w * (t - this.data),
                     t * s / 10 * 4,
@@ -952,11 +992,11 @@ function damashi(s = 19, l = 0, size = 3, w = 1) {
             ];
         };
     } else {
-        return function(t) {
+        return function(t, extra) {
             if (!this.data) {
                 this.data = 0;
             }
-            if (t * s / 10 * 4 > (this.parent.game.me.st.y - 500) * 2 * 0.5) {
+            if (t * s / 10 * 4 > ((extra?.y ?? this.parent.game.me.st.y) - 500) * 2 * 0.5) {
                 return [
                     -w * (t - this.data),
                     t * s / 10 * 4,
@@ -986,6 +1026,11 @@ function yura2(h = 1, w = 1.1, s = 1, size = 3, dy = 0, [x, y] = [
 }
 function charge(s = 0.5, size = 3) {
     return (t)=>{
+        if (t > 240) return [
+            10000,
+            0,
+            0
+        ];
         return [
             0,
             1600 - s * 16000 / (t / 30 + 10 * s),
@@ -1034,9 +1079,9 @@ function X(param) {
             return param[extra.cost].call(this, t, extra);
         } else {
             return [
+                10000,
                 0,
-                0,
-                10000
+                0
             ];
         }
     };
@@ -2264,43 +2309,37 @@ const skill_list = [
         id: 58,
         p: 2,
         cost: 4,
-        name: "きえる(連続使用はお控えください)",
+        name: "きえる",
         shots: [
             {
                 func: effect((s)=>{
-                    if (s.isme) {
-                        let t = 0;
-                        const interval = 50;
-                        const id = every(50, ()=>{
-                            t++;
-                            if (t * 50 < 1500) {
-                                s.star.star.alpha = (3000 / interval - t) / (3000 / interval);
-                            } else if (t * 50 < 8500) {
-                                s.star.star.alpha = 0.5;
-                            } else if (t * 50 > 8500 && t * 50 < 8800) {
-                                s.star.star.alpha = (t - 8500 / interval) / (600 / interval) + 0.5;
-                            } else if (t * 50 === 8800) {
-                                s.star.star.alpha = 1;
-                                id();
-                            }
-                        });
-                    } else {
-                        let t = 0;
-                        const interval = 50;
-                        const id = every(50, ()=>{
-                            t++;
-                            if (t * 50 < 1500) {
-                                s.star.star.alpha = (1500 / interval - t) / (1500 / interval);
-                            } else if (t * 50 < 8500) {
-                                s.star.star.alpha = 0;
-                            } else if (t * 50 > 8500 && t * 50 < 8800) {
-                                s.star.star.alpha = (t - 8500 / interval) / (300 / interval);
-                            } else if (t * 50 === 8800) {
-                                s.star.star.alpha = 1;
-                                id();
-                            }
-                        });
-                    }
+                    const star = s.star;
+                    const gen = star._kieruGen = (star._kieruGen ?? 0) + 1;
+                    const min = s.isme ? 0.5 : 0;
+                    let t = 0;
+                    const id = every(50, ()=>{
+                        if (star._kieruGen !== gen) {
+                            id();
+                            return;
+                        }
+                        if (s.parent.game.delete_box) {
+                            s.star.star.alpha = 1;
+                            id();
+                            return;
+                        }
+                        t++;
+                        const ms = t * 50;
+                        if (ms < 1500) {
+                            s.star.star.alpha = 1 - (1 - min) * (ms / 1500);
+                        } else if (ms < 8500) {
+                            s.star.star.alpha = min;
+                        } else if (ms < 8800) {
+                            s.star.star.alpha = min + (1 - min) * ((ms - 8500) / 300);
+                        } else {
+                            s.star.star.alpha = 1;
+                            id();
+                        }
+                    });
                 }),
                 delay: 0
             }
@@ -2711,24 +2750,14 @@ const skill_list = [
         name: "ウインク",
         shots: [
             {
-                func: syuki({
-                    1: effect((s)=>{
-                        if (s.isme) {
-                            s.enemy.star.alpha = 0.5;
-                        } else {
-                            s.enemy.mesmerized = true;
-                            s.enemy.star.alpha = 0.5;
-                        }
-                    }),
-                    0: effect((s)=>{
-                        if (s.isme) {
-                            s.enemy.star.alpha = 1;
-                        } else {
-                            s.enemy.mesmerized = false;
-                            s.enemy.star.alpha = 1;
-                        }
-                    })
-                }, 2)
+                func: effect((s)=>{
+                    if (s.isme) {
+                        s.enemy.star.alpha = s.enemy.star.alpha === 0.5 ? 1 : 0.5;
+                    } else {
+                        s.enemy.mesmerized = !s.enemy.mesmerized;
+                        s.enemy.star.alpha = s.enemy.mesmerized ? 0.5 : 1;
+                    }
+                })
             }
         ]
     },
@@ -2797,6 +2826,8 @@ const skill_list = [
         shots: [
             {
                 func: effect((s)=>{
+                    s.star.mesmerized = false;
+                    if (s.star.star) s.star.star.alpha = 1;
                     if (s.isme) {
                         s.parent.game.me.skill_select = [
                             218,
@@ -8622,7 +8653,7 @@ function kakashistar(kakashi = false, s = 20) {
                         -10
                     ]),
                     2: del,
-                    3: del
+                    0: del
                 }, 3)
             });
             a.push({
@@ -9653,9 +9684,9 @@ class GameSocket {
             this.game.setStruct(this.game.enemy, e.struct.type, e.struct.x, e.struct.extra || {}, e.struct.id, e.struct.on);
         }
         if (e.rmstruct) {
-            this.game.enemy.structures[e.rmstruct.id].remove();
+            this.game.enemy.structures[e.rmstruct.id]?.remove();
         }
-        if (e.skillstruct) {
+        if (e.skillstruct && this.game.enemy.structures[e.skillstruct.id]) {
             this.game.structSkillBegin(this.game.enemy.structures[e.skillstruct.id], e.skillstruct.skillid, e.skillstruct.on, e.skillstruct.extra);
         }
         if (e.emoji) {
@@ -9752,7 +9783,20 @@ class Shot {
                 return this.remove();
             }
             let x, y = 0;
-            const [mx, my, s] = this.movefunc(this.t, this.parent.extra);
+            let mx, my, s;
+            try {
+                [mx, my, s] = this.movefunc(this.t, this.parent.extra);
+            } catch (e) {
+                console.error("movefunc error, shot removed", e);
+                return this.remove();
+            }
+            if (![
+                mx,
+                my,
+                s
+            ].every(Number.isFinite) || this.t > 4000) {
+                return this.remove();
+            }
             if (!this.isme) {
                 x = 700 - (this.bx - mx);
                 y = 1000 - (this.by - my);
@@ -9861,6 +9905,7 @@ class Structure {
     sprite;
     _render;
     _interval;
+    _chien0;
     isme;
     skillcount;
     alive;
@@ -9905,7 +9950,11 @@ class Structure {
         });
         if (define.interval) {
             let t = 0;
-            define.chien0 && setTimeout(()=>define.interval.handler.call(this, t++), 500);
+            if (define.chien0) {
+                this._chien0 = setTimeout(()=>{
+                    if (this.alive) define.interval.handler.call(this, t++);
+                }, 500);
+            }
             this._interval = every(define.interval.ms, ()=>{
                 define.interval.handler.call(this, t);
                 t++;
@@ -9913,6 +9962,7 @@ class Structure {
         }
     }
     skill(s, extra) {
+        if (!this.alive) return;
         this.game.structSkillBegin(this, s, undefined, extra);
     }
     onhit(by) {
@@ -9937,6 +9987,8 @@ class Structure {
         return (x <= this.x && x > this.x - r || x > this.x && x < this.x + r) && (y < this.y && y > this.y - r || y > this.y && y < this.y + r);
     }
     remove() {
+        if (!this.alive) return;
+        if (this._chien0) clearTimeout(this._chien0);
         this._render();
         if (this._interval) {
             this._interval();
@@ -9991,9 +10043,10 @@ const structs = [
             }
         },
         onhit: function(by) {
-            skill_list.indexOf(by.parent.define);
             this.skill(20);
-            this.skill(skill_list.indexOf(by.parent.define));
+            this.skill(by.parent.define.id, {
+                cost: by.parent.extra.cost
+            });
         }
     },
     {
@@ -10037,8 +10090,9 @@ const structs = [
         texture: "Monomane",
         bomb: true,
         onhit: function(by) {
-            skill_list.indexOf(by.parent.define);
-            this.skill(skill_list.indexOf(by.parent.define));
+            this.skill(by.parent.define.id, {
+                cost: by.parent.extra.cost
+            });
         }
     },
     {
@@ -10239,7 +10293,7 @@ const structs = [
         name: "産卵",
         texture: "egg1",
         onhit: function(by) {
-            if (this.isme) {
+            if (this.isme && this.game.start === 1) {
                 setTimeout(()=>this.game.setStruct(this.game.me, 24, undefined, {
                         x: this.x
                     }), 800);
@@ -12255,10 +12309,11 @@ class Game {
                 this.me.st.position += this.me.st.d / 10 * this.me.st.speed;
             }
             if (this.forrowMouse) {
+                const dir = this.me.mesmerized ? -1 : 1;
                 if (Math.floor(this.mouse.x) > Math.floor(this.me.st.position)) {
-                    this.me.st.d = 1;
+                    this.me.st.d = dir;
                 } else if (Math.floor(this.mouse.x) < Math.floor(this.me.st.position)) {
-                    this.me.st.d = -1;
+                    this.me.st.d = -dir;
                 } else {
                     this.me.st.d = 0;
                 }
@@ -12267,11 +12322,11 @@ class Game {
         tapEventEmitter.on("move", (i)=>{
             switch(i){
                 case 0:
-                    this.me.st.d = -1;
+                    this.me.st.d = this.me.mesmerized ? 1 : -1;
                     this.forrowMouse = false;
                     break;
                 case 1:
-                    this.me.st.d = 1;
+                    this.me.st.d = this.me.mesmerized ? -1 : 1;
                     this.forrowMouse = false;
                     break;
                 case 2:
@@ -12302,7 +12357,7 @@ class Game {
                     break;
                 case "ArrowDown":
                 case "s":
-                    this.me.st.d = this.me.mesmerized ? 1 : 0;
+                    this.me.st.d = 0;
                     this.forrowMouse = false;
                     e.preventDefault();
                     break;
@@ -12414,7 +12469,8 @@ class Game {
                 star.skills[on] = new Skill(star, RGB_ME, star.skill[n], on, this, {
                     ...extra,
                     cost,
-                    count: this.skillcount[n]
+                    count: this.skillcount[n],
+                    y: star.st.y
                 });
                 star.structures.forEach((e)=>e?.onParentSkill(star.skills[on]));
             }, 100);
@@ -12425,7 +12481,8 @@ class Game {
                         extra: {
                             ...extra,
                             cost,
-                            count: this.skillcount[n]
+                            count: this.skillcount[n],
+                            y: star.st.y
                         },
                         on
                     },
@@ -12480,7 +12537,8 @@ class Game {
             setTimeout(()=>{
                 from.parent.skills[on] = new Skill(from.parent, RGB_ME, skillById(n), on, this, {
                     ...extra,
-                    count: from.skillcount
+                    count: from.skillcount,
+                    y: from.parent.st.y
                 }, [
                     from.x,
                     from.y
@@ -12492,7 +12550,8 @@ class Game {
                         skillid: n,
                         extra: {
                             ...extra,
-                            count: from.skillcount
+                            count: from.skillcount,
+                            y: from.parent.st.y
                         },
                         on,
                         id: from.id
@@ -12513,6 +12572,7 @@ class Game {
         }
     }
     setStruct(star, type, x, extra, id, on) {
+        if (this.start === 2) return;
         if (star == this.me) {
             x ??= star.st.position;
             on = Date.now() + 200;

@@ -97,7 +97,16 @@ export class Shot {
         return this.remove();
       }
       let x, y = 0;
-      const [mx, my, s] = this.movefunc(this.t, this.parent.extra as any);
+      let mx: number, my: number, s: number;
+      try {
+        [mx, my, s] = this.movefunc(this.t, this.parent.extra as any);
+      } catch (e) {
+        console.error("movefunc error, shot removed", e);
+        return this.remove();
+      }
+      if (![mx, my, s].every(Number.isFinite) || this.t > 4000) {
+        return this.remove();
+      }
       if (!this.isme) {
         x = 700 - (this.bx - mx);
         y = 1000 - (this.by - my);

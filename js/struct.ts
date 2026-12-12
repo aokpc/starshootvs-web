@@ -15,9 +15,8 @@ export const structs: StructureDef[] = [
       },
     },
     onhit: function (by: Shot) {
-      skill_list.indexOf(by.parent.define);
       this.skill(20);
-      this.skill(skill_list.indexOf(by.parent.define));
+      this.skill(by.parent.define.id, { cost: by.parent.extra.cost });
     },
   },
   { //1
@@ -61,8 +60,7 @@ export const structs: StructureDef[] = [
     texture: "Monomane",
     bomb: true,
     onhit: function (by: Shot) {
-      skill_list.indexOf(by.parent.define);
-      this.skill(skill_list.indexOf(by.parent.define));
+      this.skill(by.parent.define.id, { cost: by.parent.extra.cost });
     },
   },
   { //5
@@ -275,7 +273,7 @@ export const structs: StructureDef[] = [
     name: "産卵",
     texture: "egg1",
     onhit: function (by: Shot) {
-      if (this.isme) {
+      if (this.isme && this.game.start === 1) {
         setTimeout(
           () =>
             this.game.setStruct(this.game.me, 24, undefined, {

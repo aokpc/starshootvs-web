@@ -25,7 +25,11 @@ function ensureTimer() {
         // 大きく遅れた場合は追いつかず現在基準に戻す。
         task.next += task.ms;
         if (task.next <= now) task.next = now + task.ms;
-        task.fn();
+        try {
+          task.fn();
+        } catch (e) {
+          console.error("tick task error", e);
+        }
       }
     }
     if (tasks.size === 0 && timer !== undefined) {

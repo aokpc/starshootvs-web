@@ -1019,14 +1019,15 @@ export class Game {
         this.me.st.position += (this.me.st.d / 10) * this.me.st.speed;
       }
       if (this.forrowMouse) {
+        const dir = this.me.mesmerized ? -1 : 1;
         if (
           Math.floor(this.mouse.x) > Math.floor(this.me.st.position)
         ) {
-          this.me.st.d = 1;
+          this.me.st.d = dir;
         } else if (
           Math.floor(this.mouse.x) < Math.floor(this.me.st.position)
         ) {
-          this.me.st.d = -1;
+          this.me.st.d = -dir;
         } else {
           this.me.st.d = 0;
         }
@@ -1035,11 +1036,11 @@ export class Game {
     tapEventEmitter.on("move", (i) => {
       switch (i) {
         case 0:
-          this.me.st.d = -1;
+          this.me.st.d = this.me.mesmerized ? 1 : -1;
           this.forrowMouse = false;
           break;
         case 1:
-          this.me.st.d = 1;
+          this.me.st.d = this.me.mesmerized ? -1 : 1;
           this.forrowMouse = false;
           break;
         case 2:
@@ -1071,7 +1072,7 @@ export class Game {
           break;
         case "ArrowDown":
         case "s":
-          this.me.st.d = this.me.mesmerized ? 1 : 0;
+          this.me.st.d = 0;
           this.forrowMouse = false;
           e.preventDefault();
           break;
@@ -1198,6 +1199,7 @@ export class Game {
             ...extra,
             cost,
             count: this.skillcount[n as (0 | 1 | 2)],
+            y: star.st.y,
           },
         );
         star.structures.forEach((e) => e?.onParentSkill(star.skills[on!]));
@@ -1210,6 +1212,7 @@ export class Game {
               ...extra,
               cost,
               count: this.skillcount[n as (0 | 1 | 2)],
+              y: star.st.y,
             },
             on,
           },
@@ -1281,6 +1284,7 @@ export class Game {
           {
             ...extra,
             count: from.skillcount,
+            y: from.parent.st.y,
           },
           [from.x, from.y],
         );
@@ -1292,6 +1296,7 @@ export class Game {
             extra: {
               ...extra,
               count: from.skillcount,
+              y: from.parent.st.y,
             },
             on,
             id: from.id,
@@ -1322,6 +1327,7 @@ export class Game {
     id?: number,
     on?: number,
   ) {
+    if (this.start === 2) return; // 終了後の孵化タイマー等で湧かせない
     if (star == this.me) {
       x ??= star.st.position;
       on = Date.now() + 200;

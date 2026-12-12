@@ -9,6 +9,7 @@ export class Structure {
   sprite: PIXI.Sprite;
   _render: () => void;
   _interval?: () => void;
+  _chien0?: ReturnType<typeof setTimeout>;
   isme: boolean;
   skillcount: number = 0;
   alive: boolean = true;
@@ -51,7 +52,11 @@ export class Structure {
     });
     if (define.interval) {
       let t = 0;
-      define.chien0 && setTimeout(()=>define.interval!.handler.call(this, t++),500);
+      if (define.chien0) {
+        this._chien0 = setTimeout(() => {
+          if (this.alive) define.interval!.handler.call(this, t++);
+        }, 500);
+      }
       this._interval = every(define.interval.ms, () => {
         define.interval!.handler.call(this, t);
         t++;
@@ -59,6 +64,7 @@ export class Structure {
     }
   }
   skill(s: number, extra?: Record<string, number>) {
+    if (!this.alive) return;
     this.game.structSkillBegin(this, s, undefined, extra);
   }
   onhit(by: Shot) {
@@ -88,6 +94,8 @@ export class Structure {
         (y > (this.y) && y < (this.y + r)));
   }
   remove() {
+    if (!this.alive) return;
+    if (this._chien0) clearTimeout(this._chien0);
     this._render();
     if (this._interval) {
       this._interval();

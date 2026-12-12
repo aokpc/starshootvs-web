@@ -182,9 +182,9 @@ export class GameSocket {
       );
     }
     if (e.rmstruct) {
-      this.game.enemy.structures[e.rmstruct.id].remove();
+      this.game.enemy.structures[e.rmstruct.id]?.remove();
     }
-    if (e.skillstruct) {
+    if (e.skillstruct && this.game.enemy.structures[e.skillstruct.id]) {
       this.game.structSkillBegin(
         this.game.enemy.structures[e.skillstruct.id],
         e.skillstruct.skillid,

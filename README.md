@@ -1,4 +1,11 @@
-# Star shoot
+# [スターシュートVS](https://flowgdd.com/star/index.php?lang=ja)
+
+本リポジトリは、スターシュートVSの有志コミュニティによる2次創作です。
+公式とは関係ありません。
+
+権利者の方で削除を要請される場合は、issueを開いてご連絡ください。
+
+## Star shoot
 
 Deno + PixiJS 製のオンライン対戦ゲーム。サーバーはマッチングと
 WebRTCシグナリングだけを担い、対戦データは DataChannel で P2P 直送する。

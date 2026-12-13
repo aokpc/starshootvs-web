@@ -10608,9 +10608,10 @@ class BotSocket extends EventTarget {
         }
         if (!threat) return undefined;
         const away = threat.predX > this.screenX ? 300 : -300;
-        let position = this.position + away;
-        if (position < 60 || position > 640) position = this.position - away;
-        position = Math.max(60, Math.min(640, position));
+        let position = Math.max(60, Math.min(640, this.position + away));
+        if (Math.abs(700 - position - threat.predX) < 60) {
+            position = Math.max(60, Math.min(640, this.position - away));
+        }
         this.dodgeLatch = {
             shot: threat.shot,
             position

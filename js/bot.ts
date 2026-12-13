@@ -496,11 +496,14 @@ export class BotSocket extends EventTarget implements GameTransport {
       }
     }
     if (!threat) return undefined;
-    // 弾の反対側へ逃げる (画面左へ逃げる = positionを増やす)
+    // 弾の反対側へ逃げる (画面左へ逃げる = positionを増やす)。
+    // 端では反転せず端で止まる (反転すると軌道を横切って当たる)。
+    // 端でも弾に近すぎる場合だけ反対側へ逃げる。
     const away = threat.predX > this.screenX ? 300 : -300;
-    let position = this.position + away;
-    if (position < 60 || position > 640) position = this.position - away;
-    position = Math.max(60, Math.min(640, position));
+    let position = Math.max(60, Math.min(640, this.position + away));
+    if (Math.abs(700 - position - threat.predX) < 60) {
+      position = Math.max(60, Math.min(640, this.position - away));
+    }
     this.dodgeLatch = { shot: threat.shot as any, position };
     return position;
   }

@@ -3,7 +3,7 @@
   "tasks": {
     "check": "deno check main.ts js/game.ts",
     "run": "deno run --allow-all main.ts",
-    "test": "deno test --allow-read js/",
+    "test": "deno test --allow-read test/",
     "deploy": "deno deploy --prod"
   }
 }

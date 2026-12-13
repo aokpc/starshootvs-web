@@ -270,7 +270,7 @@ export class BotSocket extends EventTarget implements GameTransport {
         this.log?.skill(
           "player",
           skill.id,
-          `slot=${data.skillBegin.target} count=${data.skillBegin.extra?.count} ` +
+          `slot=${data.skillBegin.target} count=${data.skillBegin.extra?.count} cost=${data.skillBegin.extra?.cost ?? 0} ` +
             `x=${Math.round(this.game.me.st.position)} y=${Math.round(this.game.me.st.y)}`,
         );
       }
@@ -387,7 +387,7 @@ export class BotSocket extends EventTarget implements GameTransport {
     const extra = { cost: extraCost, count: this.skillcount[n], y: this.y };
     this.log?.skill(
       "bot", this.skills[n].id,
-      `slot=${n} count=${this.skillcount[n]} ` +
+      `slot=${n} count=${this.skillcount[n]} cost=${extraCost} ` +
         `x=${Math.round(this.screenX)} y=${Math.round(this.screenY)}`,
     );
     this.emit({

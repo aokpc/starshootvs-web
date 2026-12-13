@@ -10384,7 +10384,7 @@ class BotSocket extends EventTarget {
         if (data.skillBegin) {
             const skill = this.game.me.skill[data.skillBegin.target];
             if (skill) {
-                this.log?.skill("player", skill.id, `slot=${data.skillBegin.target} count=${data.skillBegin.extra?.count} ` + `x=${Math.round(this.game.me.st.position)} y=${Math.round(this.game.me.st.y)}`);
+                this.log?.skill("player", skill.id, `slot=${data.skillBegin.target} count=${data.skillBegin.extra?.count} cost=${data.skillBegin.extra?.cost ?? 0} ` + `x=${Math.round(this.game.me.st.position)} y=${Math.round(this.game.me.st.y)}`);
             }
         }
         if (data.struct) {
@@ -10494,7 +10494,7 @@ class BotSocket extends EventTarget {
             count: this.skillcount[n],
             y: this.y
         };
-        this.log?.skill("bot", this.skills[n].id, `slot=${n} count=${this.skillcount[n]} ` + `x=${Math.round(this.screenX)} y=${Math.round(this.screenY)}`);
+        this.log?.skill("bot", this.skills[n].id, `slot=${n} count=${this.skillcount[n]} cost=${extraCost} ` + `x=${Math.round(this.screenX)} y=${Math.round(this.screenY)}`);
         this.emit({
             skillBegin: {
                 target: n,

@@ -1,5 +1,5 @@
-import { p2m } from "./star_code.ts";
-import { every } from "./tick.ts";
+import { p2m } from "../js/star_code.ts";
+import { every } from "../js/tick.ts";
 
 function assert(cond: boolean, msg: string) {
   if (!cond) throw new Error(msg);

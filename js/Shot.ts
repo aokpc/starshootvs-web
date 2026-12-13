@@ -130,6 +130,9 @@ export class Shot {
         for (const element of parent.game.me.structures) {
           if (element && element.ishit(x, y, s * 7 / 2)) {
             console.log("hit", x, y, s * 7 / 2);
+            (parent.game as any).botLogRecorder?.structKill(
+              "player", element, this,
+            );
             element.onhit(this);
           }
         }
@@ -140,6 +143,7 @@ export class Shot {
           const e = parent.game.on_box[i];
           if (e.ishit(x, y, 20 * boxsize + s * 7 / 2)) {
             if (!def.drill) {
+              (parent.game as any).botLogRecorder?.boxHit("player", e, this);
               e.hit(star);
               if (parent.game.start === 1) {
                 parent.game.gs.shotDel({
@@ -149,6 +153,7 @@ export class Shot {
               }
               return this.remove();
             } else if (!(this.undrils.includes(e))) {
+              (parent.game as any).botLogRecorder?.boxHit("player", e, this);
               e.hit(star);
               const n = this.undrils.length;
               this.undrils[n] = e;

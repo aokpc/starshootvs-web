@@ -1165,6 +1165,7 @@ export class Game {
     this.me.hit = (s, by) => {
       if (s == 1 && this.start == 1 && by && by.enemy == this.me) {
         const finishSkill = by.parent.define.name;
+        (this as any).botLogRecorder?.kill("player", by);
         this.finish("Lose...", finishSkill);
         this.gs.lose(finishSkill);
         this.stop();

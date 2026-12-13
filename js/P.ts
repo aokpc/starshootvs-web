@@ -41,6 +41,7 @@ export class P {
         this.remove();
       }
       if (parent.game.me.ishit(this.x, this.y, psize + 6 * 7 / 2)) {
+        (parent.game as any).botLogRecorder?.pGain("player", this);
         parent.game.me.hit(2);
         this.remove();
         this.parent.catch_p();

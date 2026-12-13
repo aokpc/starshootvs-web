@@ -9386,6 +9386,7 @@ class P {
                 this.remove();
             }
             if (parent.game.me.ishit(this.x, this.y, psize + 6 * 7 / 2)) {
+                parent.game.botLogRecorder?.pGain("player", this);
                 parent.game.me.hit(2);
                 this.remove();
                 this.parent.catch_p();
@@ -10154,6 +10155,127 @@ const structs = [
         }
     }
 ];
+const BOTLOG_KEY = "starshoot-botlog-csv";
+class BotBattleLog {
+    bot;
+    rows;
+    startAt;
+    constructor(bot){
+        this.bot = bot;
+        this.rows = [];
+        this.startAt = Date.now();
+    }
+    esc(v1) {
+        const text = String(v1 ?? "");
+        return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    }
+    add(event, side, skillId, skillName, shotIndex, detail) {
+        const time = Date.now() - this.startAt;
+        this.rows.push([
+            time,
+            event,
+            side,
+            skillId,
+            skillName,
+            shotIndex,
+            detail
+        ].map((v1)=>this.esc(v1)).join(","));
+        this.save();
+    }
+    save() {
+        const game = this.bot.gameRef;
+        const meta = [
+            [
+                "meta",
+                "box_pattern_id",
+                game.codeHash
+            ],
+            [
+                "meta",
+                "player_chara",
+                game.me.i
+            ],
+            [
+                "meta",
+                "player_skills",
+                game.me.skill_select.join(";")
+            ],
+            [
+                "meta",
+                "bot_chara",
+                this.bot.charaId
+            ],
+            [
+                "meta",
+                "bot_skills",
+                this.bot.skillIds.join(";")
+            ],
+            [
+                "time_ms",
+                "event",
+                "side",
+                "skill_id",
+                "skill_name",
+                "shot_index",
+                "detail"
+            ]
+        ].map((r)=>r.map((v1)=>this.esc(v1)).join(","));
+        try {
+            localStorage.setItem(BOTLOG_KEY, [
+                ...meta,
+                ...this.rows
+            ].join("\n"));
+        } catch (_e) {}
+    }
+    battleStart() {
+        this.startAt = Date.now();
+        this.save();
+    }
+    skill(side, skillId, detail) {
+        this.add("skill", side, skillId, skillById(skillId).name, "", detail);
+    }
+    boxHit(side, box, shot) {
+        const detail = `box_v=${box.v} x=${Math.round(box.x)} y=${Math.round(box.y)}`;
+        this.add("box_hit", side, shot.parent.define.id, shot.parent.define.name, shot.index, detail);
+        if (box.v === 1) {
+            this.add("box_destroy", side, shot.parent.define.id, shot.parent.define.name, shot.index, detail);
+        }
+    }
+    pGain(side, p) {
+        this.add("p_gain", side, "", "", "", `x=${Math.round(p.x)} y=${Math.round(p.y)}`);
+    }
+    structPlace(side, type, id, x) {
+        this.add("struct_place", side, "", structs[type]?.name ?? "", "", `struct_type=${type} struct_id=${id} x=${Math.round(x)}`);
+    }
+    structSkill(side, structId, skillId, detail = "") {
+        this.add("struct_skill", side, skillId, skillById(skillId).name, "", `struct_id=${structId} ${detail}`.trim());
+    }
+    structKill(side, struct, shot) {
+        this.add("struct_kill", side, shot.parent.define.id, shot.parent.define.name, shot.index, `struct_id=${struct.id} struct_name=${struct.define.name}`);
+    }
+    kill(side, shot) {
+        this.add("kill", side, shot?.parent.define.id ?? "", shot?.parent.define.name ?? "", shot?.index ?? "", "");
+    }
+}
+if (typeof window !== "undefined") {
+    window.downloadBotBattle = ()=>{
+        const csv = localStorage.getItem(BOTLOG_KEY);
+        if (!csv) {
+            alert("bot対戦の記録がありません (?botlog=true で対戦してください)");
+            return;
+        }
+        const url = URL.createObjectURL(new Blob([
+            csv
+        ], {
+            type: "text/csv"
+        }));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "bot-battle.csv";
+        a.click();
+        URL.revokeObjectURL(url);
+    };
+}
 const COST_SPEED = 0.5;
 const SKILL_DELAY = 400;
 class BotSocket extends EventTarget {
@@ -10185,6 +10307,16 @@ class BotSocket extends EventTarget {
     structures;
     structHitShots;
     dodgeLatch;
+    log;
+    get gameRef() {
+        return this.game;
+    }
+    get charaId() {
+        return this.chara;
+    }
+    get skillIds() {
+        return this.skillSelect;
+    }
     constructor(game, options = {}){
         super();
         this.game = game;
@@ -10225,6 +10357,10 @@ class BotSocket extends EventTarget {
         ];
         this.botName = options.name ?? "BOT";
         this.skills = this.skillSelect.map((id)=>skillById(id));
+        if (new URLSearchParams(location.search).get("botlog") === "true") {
+            this.log = new BotBattleLog(this);
+            game.botLogRecorder = this.log;
+        }
         queueMicrotask(()=>{
             this.emit({
                 name: this.botName
@@ -10245,6 +10381,18 @@ class BotSocket extends EventTarget {
         return t;
     }
     send(data) {
+        if (data.skillBegin) {
+            const skill = this.game.me.skill[data.skillBegin.target];
+            if (skill) {
+                this.log?.skill("player", skill.id, `slot=${data.skillBegin.target} count=${data.skillBegin.extra?.count}`);
+            }
+        }
+        if (data.struct) {
+            this.log?.structPlace("player", data.struct.type, data.struct.id, data.struct.x);
+        }
+        if (data.skillstruct) {
+            this.log?.structSkill("player", data.skillstruct.id, data.skillstruct.skillid, `count=${data.skillstruct.extra?.count}`);
+        }
         if (data.lose) {
             this.active = false;
             this.clearStructures();
@@ -10273,6 +10421,7 @@ class BotSocket extends EventTarget {
                 this.dead = false;
                 this.clearStructures();
                 this.battleStartAt = Date.now();
+                this.log?.battleStart();
                 this.active = true;
                 this.emitSt(true);
             }, Math.max(0, begin - Date.now()));
@@ -10344,6 +10493,7 @@ class BotSocket extends EventTarget {
             count: this.skillcount[n],
             y: this.y
         };
+        this.log?.skill("bot", this.skills[n].id, `slot=${n} count=${this.skillcount[n]}`);
         this.emit({
             skillBegin: {
                 target: n,
@@ -10531,6 +10681,7 @@ class BotSocket extends EventTarget {
                         if (Date.now() - (hits.get(box) ?? 0) < 1000) continue;
                         hits.set(box, Date.now());
                     }
+                    this.log?.boxHit("bot", box, shot);
                     this.emit({
                         boxHit: {
                             type: 0,
@@ -10558,6 +10709,7 @@ class BotSocket extends EventTarget {
             if (Math.abs(p.x - this.screenX) < 46 && Math.abs(p.y - this.screenY) < 46) {
                 this.p++;
                 this.speed += 0.3;
+                this.log?.pGain("bot", p);
                 this.emit({
                     boxHit: {
                         type: 1,
@@ -10696,6 +10848,7 @@ class BotSocket extends EventTarget {
             skillcount: 0
         };
         this.structures[id] = struct;
+        this.log?.structPlace("bot", type, id, struct.x);
         const on = Date.now() + 200;
         this.emit({
             struct: {
@@ -10751,6 +10904,7 @@ class BotSocket extends EventTarget {
     structSkill(struct, skillid, extra) {
         if (!struct.alive || this.closed || !this.active) return;
         struct.skillcount++;
+        this.log?.structSkill("bot", struct.id, skillid, `count=${struct.skillcount}`);
         const fullExtra = {
             ...extra,
             count: struct.skillcount,
@@ -10792,6 +10946,7 @@ class BotSocket extends EventTarget {
                     if (!struct?.alive) continue;
                     if (Math.abs(bx - struct.x) < 24 && Math.abs(by - (this.y - 70)) < 24) {
                         this.structHitShots.add(shot);
+                        this.log?.structKill("bot", struct, shot);
                         struct.define.onhit?.call(this.structThis(struct), shot);
                         this.removeStruct(struct);
                         break;
@@ -10807,6 +10962,7 @@ class BotSocket extends EventTarget {
                 if (Math.abs(shot.x - this.screenX) < 36 && Math.abs(shot.y - this.screenY) < 36) {
                     this.dead = true;
                     this.active = false;
+                    this.log?.kill("bot", shot);
                     this.emit({
                         lose: true,
                         finishSkill: skill.define.name
@@ -10940,6 +11096,7 @@ class Shot {
                 for (const element of parent.game.me.structures){
                     if (element && element.ishit(x, y, s * 7 / 2)) {
                         console.log("hit", x, y, s * 7 / 2);
+                        parent.game.botLogRecorder?.structKill("player", element, this);
                         element.onhit(this);
                     }
                 }
@@ -10949,6 +11106,7 @@ class Shot {
                     const e = parent.game.on_box[i];
                     if (e.ishit(x, y, 20 * boxsize + s * 7 / 2)) {
                         if (!def.drill) {
+                            parent.game.botLogRecorder?.boxHit("player", e, this);
                             e.hit(star);
                             if (parent.game.start === 1) {
                                 parent.game.gs.shotDel({
@@ -10958,6 +11116,7 @@ class Shot {
                             }
                             return this.remove();
                         } else if (!this.undrils.includes(e)) {
+                            parent.game.botLogRecorder?.boxHit("player", e, this);
                             e.hit(star);
                             const n = this.undrils.length;
                             this.undrils[n] = e;
@@ -13093,6 +13252,7 @@ class Game {
         this.me.hit = (s, by)=>{
             if (s == 1 && this.start == 1 && by && by.enemy == this.me) {
                 const finishSkill = by.parent.define.name;
+                this.botLogRecorder?.kill("player", by);
                 this.finish("Lose...", finishSkill);
                 this.gs.lose(finishSkill);
                 this.stop();

@@ -25,6 +25,136 @@ import { box_speeds } from "./state.ts";
 import { every } from "./tick.ts";
 import type { GameEvent, SkillDef, StructureDef } from "./types.ts";
 
+// ?botlog=true のとき、bot対戦のタイムラインをCSVで記録する (最新1回のみ)。
+// window.downloadBotBattle() でダウンロードできる。
+const BOTLOG_KEY = "starshoot-botlog-csv";
+
+export class BotBattleLog {
+  private rows: string[] = [];
+  private startAt = Date.now();
+  constructor(private bot: BotSocket) {}
+
+  private esc(v: unknown): string {
+    const text = String(v ?? "");
+    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  }
+  private add(
+    event: string,
+    side: "player" | "bot",
+    skillId: number | "",
+    skillName: string,
+    shotIndex: number | "",
+    detail: string,
+  ) {
+    const time = Date.now() - this.startAt;
+    this.rows.push(
+      [time, event, side, skillId, skillName, shotIndex, detail]
+        .map((v) => this.esc(v)).join(","),
+    );
+    this.save();
+  }
+  private save() {
+    const game = this.bot.gameRef;
+    const meta = [
+      ["meta", "box_pattern_id", game.codeHash],
+      ["meta", "player_chara", game.me.i],
+      ["meta", "player_skills", game.me.skill_select.join(";")],
+      ["meta", "bot_chara", this.bot.charaId],
+      ["meta", "bot_skills", this.bot.skillIds.join(";")],
+      ["time_ms", "event", "side", "skill_id", "skill_name", "shot_index", "detail"],
+    ].map((r) => r.map((v) => this.esc(v)).join(","));
+    try {
+      localStorage.setItem(BOTLOG_KEY, [...meta, ...this.rows].join("\n"));
+    } catch (_e) { /* 保存できなくても続ける */ }
+  }
+  battleStart() {
+    this.startAt = Date.now();
+    this.save();
+  }
+  skill(side: "player" | "bot", skillId: number, detail: string) {
+    this.add("skill", side, skillId, skillById(skillId).name, "", detail);
+  }
+  boxHit(
+    side: "player" | "bot",
+    box: { v: number; x: number; y: number },
+    shot: { index: number; parent: { define: SkillDef } },
+  ) {
+    const detail = `box_v=${box.v} x=${Math.round(box.x)} y=${Math.round(box.y)}`;
+    this.add(
+      "box_hit", side, shot.parent.define.id, shot.parent.define.name,
+      shot.index, detail,
+    );
+    if (box.v === 1) {
+      this.add(
+        "box_destroy", side, shot.parent.define.id, shot.parent.define.name,
+        shot.index, detail,
+      );
+    }
+  }
+  pGain(side: "player" | "bot", p: { x: number; y: number }) {
+    this.add("p_gain", side, "", "", "", `x=${Math.round(p.x)} y=${Math.round(p.y)}`);
+  }
+  structPlace(
+    side: "player" | "bot",
+    type: number,
+    id: number,
+    x: number,
+  ) {
+    this.add(
+      "struct_place", side, "", structs[type]?.name ?? "", "",
+      `struct_type=${type} struct_id=${id} x=${Math.round(x)}`,
+    );
+  }
+  structSkill(
+    side: "player" | "bot",
+    structId: number,
+    skillId: number,
+    detail = "",
+  ) {
+    this.add(
+      "struct_skill", side, skillId, skillById(skillId).name, "",
+      `struct_id=${structId} ${detail}`.trim(),
+    );
+  }
+  structKill(
+    side: "player" | "bot",
+    struct: { id: number; define: StructureDef },
+    shot: { index: number; parent: { define: SkillDef } },
+  ) {
+    this.add(
+      "struct_kill", side, shot.parent.define.id, shot.parent.define.name,
+      shot.index, `struct_id=${struct.id} struct_name=${struct.define.name}`,
+    );
+  }
+  kill(
+    side: "player" | "bot",
+    shot?: { index: number; parent: { define: SkillDef } },
+  ) {
+    this.add(
+      "kill", side, shot?.parent.define.id ?? "",
+      shot?.parent.define.name ?? "", shot?.index ?? "", "",
+    );
+  }
+}
+
+if (typeof window !== "undefined") {
+  (window as any).downloadBotBattle = () => {
+    const csv = localStorage.getItem(BOTLOG_KEY);
+    if (!csv) {
+      alert("bot対戦の記録がありません (?botlog=true で対戦してください)");
+      return;
+    }
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv" }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "bot-battle.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+}
+
 export interface BotOptions {
   chara?: number;
   skillSelect?: [number, number, number];
@@ -83,6 +213,17 @@ export class BotSocket extends EventTarget implements GameTransport {
     position: number;
   };
 
+  log?: BotBattleLog;
+  get gameRef() {
+    return this.game;
+  }
+  get charaId() {
+    return this.chara;
+  }
+  get skillIds() {
+    return this.skillSelect;
+  }
+
   constructor(private game: Game, options: BotOptions = {}) {
     super();
     // キャラはランダム、技は各スロットの1番上のもの
@@ -96,6 +237,10 @@ export class BotSocket extends EventTarget implements GameTransport {
     ];
     this.botName = options.name ?? "BOT";
     this.skills = this.skillSelect.map((id) => skillById(id));
+    if (new URLSearchParams(location.search).get("botlog") === "true") {
+      this.log = new BotBattleLog(this);
+      (game as any).botLogRecorder = this.log;
+    }
     // GameSocket.init がリスナーを張った後に名乗りを上げる
     queueMicrotask(() => {
       this.emit({ name: this.botName });
@@ -118,6 +263,27 @@ export class BotSocket extends EventTarget implements GameTransport {
 
   // プレイヤー -> bot のイベント
   send(data: GameEvent) {
+    if (data.skillBegin) {
+      const skill = this.game.me.skill[data.skillBegin.target];
+      if (skill) {
+        this.log?.skill(
+          "player",
+          skill.id,
+          `slot=${data.skillBegin.target} count=${data.skillBegin.extra?.count}`,
+        );
+      }
+    }
+    if (data.struct) {
+      this.log?.structPlace(
+        "player", data.struct.type, data.struct.id, data.struct.x,
+      );
+    }
+    if (data.skillstruct) {
+      this.log?.structSkill(
+        "player", data.skillstruct.id, data.skillstruct.skillid,
+        `count=${data.skillstruct.extra?.count}`,
+      );
+    }
     if (data.lose) {
       this.active = false;
       this.clearStructures();
@@ -139,6 +305,7 @@ export class BotSocket extends EventTarget implements GameTransport {
         this.dead = false;
         this.clearStructures();
         this.battleStartAt = Date.now();
+        this.log?.battleStart();
         this.active = true;
         this.emitSt(true);
       }, Math.max(0, begin - Date.now()));
@@ -211,6 +378,9 @@ export class BotSocket extends EventTarget implements GameTransport {
     this.cooldownUntil[n] = Date.now() + SKILL_DELAY;
     this.skillcount[n]++;
     const extra = { cost: extraCost, count: this.skillcount[n], y: this.y };
+    this.log?.skill(
+      "bot", this.skills[n].id, `slot=${n} count=${this.skillcount[n]}`,
+    );
     this.emit({
       skillBegin: { target: n, on: Date.now() + 100, extra },
       set: { cost: this.cost },
@@ -412,6 +582,7 @@ export class BotSocket extends EventTarget implements GameTransport {
             if (Date.now() - (hits.get(box) ?? 0) < 1000) continue;
             hits.set(box, Date.now());
           }
+          this.log?.boxHit("bot", box, shot);
           this.emit({
             boxHit: {
               type: 0,
@@ -441,6 +612,7 @@ export class BotSocket extends EventTarget implements GameTransport {
       ) {
         this.p++;
         this.speed += 0.3;
+        this.log?.pGain("bot", p);
         this.emit({
           boxHit: { type: 1, id: this.game.on_box.indexOf(p.parent) },
         });
@@ -565,6 +737,7 @@ export class BotSocket extends EventTarget implements GameTransport {
       skillcount: 0,
     };
     this.structures[id] = struct;
+    this.log?.structPlace("bot", type, id, struct.x);
     const on = Date.now() + 200;
     this.emit({ struct: { type, x: struct.x, id, on, extra } });
     // プレイヤー画面に出現する時刻から定期発射を始める
@@ -621,6 +794,9 @@ export class BotSocket extends EventTarget implements GameTransport {
   ) {
     if (!struct.alive || this.closed || !this.active) return;
     struct.skillcount++;
+    this.log?.structSkill(
+      "bot", struct.id, skillid, `count=${struct.skillcount}`,
+    );
     const fullExtra = {
       ...extra,
       count: struct.skillcount,
@@ -666,6 +842,7 @@ export class BotSocket extends EventTarget implements GameTransport {
             Math.abs(by - (this.y - 70)) < 24
           ) {
             this.structHitShots.add(shot);
+            this.log?.structKill("bot", struct, shot);
             struct.define.onhit?.call(
               this.structThis(struct) as any,
               shot as any,
@@ -690,6 +867,7 @@ export class BotSocket extends EventTarget implements GameTransport {
         ) {
           this.dead = true;
           this.active = false;
+          this.log?.kill("bot", shot);
           this.emit({ lose: true, finishSkill: skill.define.name });
           return true;
         }

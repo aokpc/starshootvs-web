@@ -10244,8 +10244,8 @@ class BotBattleLog {
     pGain(side, p) {
         this.add("p_gain", side, "", "", "", `x=${Math.round(p.x)} y=${Math.round(p.y)}`);
     }
-    structPlace(side, type, id, x) {
-        this.add("struct_place", side, "", structs[type]?.name ?? "", "", `struct_type=${type} struct_id=${id} x=${Math.round(x)}`);
+    structPlace(side, type, id, x, y) {
+        this.add("struct_place", side, "", structs[type]?.name ?? "", "", `struct_type=${type} struct_id=${id} x=${Math.round(x)} y=${Math.round(y)}`);
     }
     structSkill(side, structId, skillId, detail = "") {
         this.add("struct_skill", side, skillId, skillById(skillId).name, "", `struct_id=${structId} ${detail}`.trim());
@@ -10384,14 +10384,15 @@ class BotSocket extends EventTarget {
         if (data.skillBegin) {
             const skill = this.game.me.skill[data.skillBegin.target];
             if (skill) {
-                this.log?.skill("player", skill.id, `slot=${data.skillBegin.target} count=${data.skillBegin.extra?.count}`);
+                this.log?.skill("player", skill.id, `slot=${data.skillBegin.target} count=${data.skillBegin.extra?.count} ` + `x=${Math.round(this.game.me.st.position)} y=${Math.round(this.game.me.st.y)}`);
             }
         }
         if (data.struct) {
-            this.log?.structPlace("player", data.struct.type, data.struct.id, data.struct.x);
+            this.log?.structPlace("player", data.struct.type, data.struct.id, data.struct.x, this.game.me.st.y - 70);
         }
         if (data.skillstruct) {
-            this.log?.structSkill("player", data.skillstruct.id, data.skillstruct.skillid, `count=${data.skillstruct.extra?.count}`);
+            const struct = this.game.me.structures[data.skillstruct.id];
+            this.log?.structSkill("player", data.skillstruct.id, data.skillstruct.skillid, `count=${data.skillstruct.extra?.count}` + (struct ? ` x=${Math.round(struct.x)} y=${Math.round(this.game.me.st.y - 70)}` : ""));
         }
         if (data.lose) {
             this.active = false;
@@ -10493,7 +10494,7 @@ class BotSocket extends EventTarget {
             count: this.skillcount[n],
             y: this.y
         };
-        this.log?.skill("bot", this.skills[n].id, `slot=${n} count=${this.skillcount[n]}`);
+        this.log?.skill("bot", this.skills[n].id, `slot=${n} count=${this.skillcount[n]} ` + `x=${Math.round(this.screenX)} y=${Math.round(this.screenY)}`);
         this.emit({
             skillBegin: {
                 target: n,
@@ -10848,7 +10849,7 @@ class BotSocket extends EventTarget {
             skillcount: 0
         };
         this.structures[id] = struct;
-        this.log?.structPlace("bot", type, id, struct.x);
+        this.log?.structPlace("bot", type, id, 700 - struct.x, this.screenY + 70);
         const on = Date.now() + 200;
         this.emit({
             struct: {
@@ -10904,7 +10905,7 @@ class BotSocket extends EventTarget {
     structSkill(struct, skillid, extra) {
         if (!struct.alive || this.closed || !this.active) return;
         struct.skillcount++;
-        this.log?.structSkill("bot", struct.id, skillid, `count=${struct.skillcount}`);
+        this.log?.structSkill("bot", struct.id, skillid, `count=${struct.skillcount} x=${Math.round(700 - struct.x)} ` + `y=${Math.round(this.screenY + 70)}`);
         const fullExtra = {
             ...extra,
             count: struct.skillcount,

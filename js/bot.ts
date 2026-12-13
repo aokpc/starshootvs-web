@@ -99,10 +99,11 @@ export class BotBattleLog {
     type: number,
     id: number,
     x: number,
+    y: number,
   ) {
     this.add(
       "struct_place", side, "", structs[type]?.name ?? "", "",
-      `struct_type=${type} struct_id=${id} x=${Math.round(x)}`,
+      `struct_type=${type} struct_id=${id} x=${Math.round(x)} y=${Math.round(y)}`,
     );
   }
   structSkill(
@@ -269,19 +270,25 @@ export class BotSocket extends EventTarget implements GameTransport {
         this.log?.skill(
           "player",
           skill.id,
-          `slot=${data.skillBegin.target} count=${data.skillBegin.extra?.count}`,
+          `slot=${data.skillBegin.target} count=${data.skillBegin.extra?.count} ` +
+            `x=${Math.round(this.game.me.st.position)} y=${Math.round(this.game.me.st.y)}`,
         );
       }
     }
     if (data.struct) {
       this.log?.structPlace(
         "player", data.struct.type, data.struct.id, data.struct.x,
+        this.game.me.st.y - 70,
       );
     }
     if (data.skillstruct) {
+      const struct = this.game.me.structures[data.skillstruct.id];
       this.log?.structSkill(
         "player", data.skillstruct.id, data.skillstruct.skillid,
-        `count=${data.skillstruct.extra?.count}`,
+        `count=${data.skillstruct.extra?.count}` +
+          (struct
+            ? ` x=${Math.round(struct.x)} y=${Math.round(this.game.me.st.y - 70)}`
+            : ""),
       );
     }
     if (data.lose) {
@@ -379,7 +386,9 @@ export class BotSocket extends EventTarget implements GameTransport {
     this.skillcount[n]++;
     const extra = { cost: extraCost, count: this.skillcount[n], y: this.y };
     this.log?.skill(
-      "bot", this.skills[n].id, `slot=${n} count=${this.skillcount[n]}`,
+      "bot", this.skills[n].id,
+      `slot=${n} count=${this.skillcount[n]} ` +
+        `x=${Math.round(this.screenX)} y=${Math.round(this.screenY)}`,
     );
     this.emit({
       skillBegin: { target: n, on: Date.now() + 100, extra },
@@ -737,7 +746,9 @@ export class BotSocket extends EventTarget implements GameTransport {
       skillcount: 0,
     };
     this.structures[id] = struct;
-    this.log?.structPlace("bot", type, id, struct.x);
+    this.log?.structPlace(
+      "bot", type, id, 700 - struct.x, this.screenY + 70,
+    );
     const on = Date.now() + 200;
     this.emit({ struct: { type, x: struct.x, id, on, extra } });
     // プレイヤー画面に出現する時刻から定期発射を始める
@@ -795,7 +806,9 @@ export class BotSocket extends EventTarget implements GameTransport {
     if (!struct.alive || this.closed || !this.active) return;
     struct.skillcount++;
     this.log?.structSkill(
-      "bot", struct.id, skillid, `count=${struct.skillcount}`,
+      "bot", struct.id, skillid,
+      `count=${struct.skillcount} x=${Math.round(700 - struct.x)} ` +
+        `y=${Math.round(this.screenY + 70)}`,
     );
     const fullExtra = {
       ...extra,

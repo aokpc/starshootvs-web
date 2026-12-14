@@ -1178,14 +1178,46 @@ function daen2(p = 360, q = 40, speed = 0.015, size = 3, z = 300, θ = 2, add = 
         }
     };
 }
+function darkmat(θ = Math.PI / 12, ddy = 1, dθ2 = 3 * Math.PI / 256, dθ = 3 * Math.PI / 256, k = 1.8, t1 = 0.65, t2 = 1.05, t3 = 1.6, a = 280, b = -210, c = 270, size = 1.7, [x, y] = [
+    0,
+    -50
+]) {
+    return function(t) {
+        if (t / 40 <= t1) {
+            return [
+                -a * (t / 40 * (t / 40 - 1.2)) * Math.cos(θ + dθ * t) + x,
+                -a * (t / 40 * (t / 40 - 1.2)) * Math.sin(θ + dθ * t) + y,
+                size
+            ];
+        } else if (t1 < t / 40 && t / 40 <= t2) {
+            return [
+                (-a * (t1 * (t1 - 1.2)) + b * ((t / 40 - t1) * 2 / 3)) * Math.cos(θ + dθ * t1 * 40 + k * dθ * (t - t1 * 40)) + x,
+                (-a * (t1 * (t1 - 1.2)) + b * ((t / 40 - t1) * 2 / 3)) * Math.sin(θ + dθ * t1 * 40 + k * dθ * (t - t1 * 40)) + y,
+                size
+            ];
+        } else if (t2 < t / 40 && t / 40 <= t3) {
+            return [
+                (-a * (t1 * (t1 - 1.2)) + b * ((t2 - t1) * 2 / 3) + c * (t / 40 - t2)) * Math.cos(θ + dθ * t1 * 40 + k * dθ * (t - t1 * 40)) + x,
+                (-a * (t1 * (t1 - 1.2)) + b * ((t2 - t1) * 2 / 3) + c * (t / 40 - t2)) * Math.sin(θ + dθ * t1 * 40 + k * dθ * (t - t1 * 40)) + y,
+                size
+            ];
+        } else {
+            return [
+                (-a * (t1 * (t1 - 1.2)) + b * ((t2 - t1) * 2 / 3) + c * (t3 - t2) + 150 * (ddy - 0.85) * (t - t3 * 40) * (t / 40 - t3)) * Math.cos(θ + dθ * t3 * 40 + (k - 1) * dθ * (t3 - t1) * 40 + (dθ2 + 0.25) * (t - t3 * 40) / 80) + x,
+                (-a * (t1 * (t1 - 1.2)) + b * ((t2 - t1) * 2 / 3) + c * (t3 - t2) + 150 * (ddy - 0.85) * (t - t3 * 40) * (t / 40 - t3)) * Math.sin(θ + dθ * t3 * 40 + (k - 1) * dθ * (t3 - t1) * 40 + (dθ2 + 0.25) * (t - t3 * 40) / 80) + 10 * (t - t3 * 40) + 2100 * (ddy - 0.2) * (t / 40 - t3) * (t / 40 - t3) + y,
+                size
+            ];
+        }
+    };
+}
 function tubo(d = 1, speed = 4.2, size = 3, [x, y] = [
     0,
     -20
-], add = -4) {
+], add = -4, a = 6.2) {
     return (t)=>{
         t += add;
         return [
-            ((((t * speed * 430 - 170000) / 1.4) ** 3 / 3 - 3000000000 * ((t * speed * 430 - 170000) / 1.4)) / 2700000000000 + x + 137) * d,
+            d * a * (t / 40) * (t * (t / 20 - 17) / 40 + 40) + x,
             t * speed + y,
             size
         ];
@@ -5755,14 +5787,27 @@ const skill_list = [
     },
     {
         id: 220,
-        p: 0,
-        cost: 1,
+        p: 2,
+        cost: 7,
         name: "ダークマター",
         shots: [
-            {
-                func: fuwafuwa()
-            }
-        ]
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+        ].map((e)=>({
+                func: darkmat(3 * Math.PI / 4 + e * Math.PI / 6, 0.825 + 0.10 * Math.sin(17 * e + 3) + 0.02 * Math.cos(7 * e * e + 2), Math.PI * Math.sin(17 * e + 3) / 4 + Math.PI * Math.cos(7 * e * e + 2) / 12),
+                delay: 550,
+                drill: true
+            }))
     },
     {
         id: 221,

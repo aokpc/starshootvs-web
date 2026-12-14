@@ -1301,14 +1301,12 @@ function darkmat(
 }
 function tubo(
   d = 1,
-  speed = 4.2,
+  a = 6.5,
+  speed = 4.05,
   size = 3,
-  [x, y] = [0, -20],
-  add = -4,
-  a = 6.2,
+  [x, y] = [0, -50],
 ): MoveFunc {
   return (t) => {
-    t += add;
     return [
       d * a * (t / 40) * (t * (t / 20 - 17) / 40 + 40) + x,
       (t * speed) + y,
